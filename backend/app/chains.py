@@ -424,7 +424,9 @@ def evaluate(k, steps: list[dict], ctx: SimpleNamespace, challenge: str | None =
         "parameters": [{**ref(k, v), "kind": "parameter", "state": state(v)} for v in sorted(parameters)],
         "initial_conditions": refs(k, initial_conditions),
         "missing": missing,
-        "calibration": {"needed": bool(calibrated), "ok": calibration_ok, "against": refs(k, targets)},
+        "calibration": {"needed": bool(calibrated), "ok": calibration_ok, "against": refs(k, targets),
+                        # the targets measured data exist for (or the user has): the series to calibrate on
+                        "measured": sorted(targets & (measured(k, ctx) | ctx.available))},
         "conflicts": conflicts,
         "too_coarse": too_coarse,
         "problem_methods": problem_methods,

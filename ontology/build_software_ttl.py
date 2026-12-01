@@ -97,6 +97,9 @@ MODULES = {
     ("SIM2", "FiniteDifferenceGroundwaterFlow"): ("MODCOU aquifers and river routing", "daily", ["Daily"], "nested grid cell", "1–4 km nested grid"),
     ("Python-R", "HargeavesMethod"): ("PET input (e.g. airGR PE_Oudin / Hargreaves)", "daily", ["Daily"], "catchment", "whole catchment"),
     ("Python-R", "GR4Jmodel"): ("GR4J (airGR)", "daily", ["Daily"], "catchment (lumped)", "catchments 10–10 000 km²"),
+    # GARDENIA (BRGM): lumped reservoirs for spring flow and groundwater level
+    ("GARDENIA", "SoilMoistureAccounting"): ("Soil reservoir (U) with overflow to the intermediate reservoir", "daily (or 5-day, monthly)", ["Daily"], "recharge area (lumped)", "recharge areas 1–10 000 km²"),
+    ("GARDENIA", "Two-zoneGroundwaterModel"): ("Intermediate (H) and groundwater (G1, G2) reservoirs: spring flow and level at a well", "daily", ["Daily"], "aquifer (lumped)", "recharge areas 1–10 000 km²"),
 }
 
 # ---------------------------------------------------------------------------------------
@@ -104,6 +107,10 @@ MODULES = {
 #   step = (method, [roles], software)
 # ---------------------------------------------------------------------------------------
 CHAINS = [
+    ("RC_GARDENIA_Karst", "GARDENIA reservoirs (karst spring, aquifer level)", "Tpl_RechargeGroundwater",
+     "OfflineOneWay", "Lumped reservoirs calibrated on spring flow and a piezometer: the usual tool for karst and small aquifers in France (BRGM). PET is computed beforehand (or taken from Météo-France).",
+     [("HargeavesMethod", ["Role_PET"], "Python-R"), ("SoilMoistureAccounting", ["Role_SoilWaterBudget", "Role_ExcessRainfall"], "GARDENIA"),
+      ("Two-zoneGroundwaterModel", ["Role_GroundwaterFlow"], "GARDENIA")]),
     ("RC_HMS_SMA_Continuous", "HEC-HMS continuous (soil moisture accounting)", "Tpl_ContinuousWaterBalance",
      "InternalCoupling", "Continuous simulation in HEC-HMS: SMA loss with its groundwater layers, Clark transform, linear-reservoir baseflow, Muskingum-Cunge routing.",
      [("Penman-Monteih", ["Role_PET"], "HEC-HMS"), ("SoilMoistureAccounting", ["Role_SoilWaterBudget", "Role_ExcessRainfall"], "HEC-HMS"),

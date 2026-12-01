@@ -77,6 +77,8 @@ export type AssessBody = {
   objective: string | null;
   outputs: string[];
   scenario?: string | null;   // the period studied: it decides which data are needed
+  period_start?: number | null; // the years the study covers: the series must cover them
+  period_end?: number | null;
 };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

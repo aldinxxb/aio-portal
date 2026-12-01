@@ -105,12 +105,12 @@ def test_unknown_time_step_is_422():
 # ---- chains (spec 2.6 and 3) ----------------------------------------------------
 
 def test_only_the_sediment_workflows_are_blocked_by_data(k):
-    # 12 workflows of ontology 0.8.0 (10 runnable) + 12 from aio-software.ttl
+    # 12 workflows of ontology 0.8.0 (10 runnable) + 13 from aio-software.ttl
     verdicts = {
         c["id"]: chains.evaluate(k, c["steps"], chains.context(), None, c["covers"], c["coupling"])
         for c in k.chains.values()
     }
-    assert len(verdicts) == 24
+    assert len(verdicts) == 25   # + GARDENIA (karst, draft)
     blocked = {i: v["missing"] for i, v in verdicts.items() if v["status"] != chains.RUNNABLE}
     assert blocked == {
         "RC_HECRAS_1DSediment": ["GrainSize", "SedimentPorosity"],

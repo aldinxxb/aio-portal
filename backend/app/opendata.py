@@ -58,6 +58,8 @@ class AssessRequest(BaseModel):
     scenario: str | None = None
     drivers: list[str] = Field(default_factory=list)
     outputs: list[str] = Field(default_factory=list)
+    period_start: int | None = Field(default=None, ge=1800, le=2200)   # the years the study covers
+    period_end: int | None = Field(default=None, ge=1800, le=2200)
 
 
 # ----------------------------------------------------------------------------
@@ -258,7 +260,9 @@ def assess(k, body: AssessRequest) -> dict:
                                   obtainable=supply, measured=measured)
         study = studyrules.make(k, body.challenge, objective, body.intent, body.scenario, body.entity,
                                 body.drivers, body.outputs, hand, area_km2=area_km2,
-                                datasets=in_area if body.area else None, area_known=bool(body.area))
+                                datasets=in_area if body.area else None, area_known=bool(body.area),
+                                period=(body.period_start, body.period_end),
+                                periods={d.variable: (d.start, d.end) for d in body.data if d.source == "own"})
         return chains.context(available=hand, data_step=data_step, modes=studyrules.hard_modes(study),
                               obtainable=supply, measured=measured, study=study)
 

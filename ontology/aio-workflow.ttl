@@ -241,7 +241,10 @@ aio:ConceptualGroundwaterReservoir aiowf:canFeed aio:ChannelElements1D ,
         aio:ConceptualRoutingReservoir ,
         aio:Muskingum-Cunge ,
         aio:Saint-VenantEquations1D ;
-    aiowf:fillsRole aiowf:Role_Baseflow .
+    aiowf:fillsRole aiowf:Role_Baseflow ,
+        aiowf:Role_GroundwaterFlow ;
+    aiowf:hasInseparableRoles "false"^^xsd:boolean ;
+    skos:note "Draft for expert validation: as groundwater flow, a lumped reservoir standing for the whole aquifer (karst springs, small aquifers), giving one level and one outflow."@en .
 
 ###  https://w3id.org/aio#ConceptualRoutingReservoir
 aio:ConceptualRoutingReservoir aiowf:canFeed aio:ManningsEquation ,
@@ -617,7 +620,10 @@ aio:TemperatureIndexMethod aiowf:canFeed aio:GR4Jmodel ,
 ###  https://w3id.org/aio#Two-zoneGroundwaterModel
 aio:Two-zoneGroundwaterModel aiowf:canFeed aio:ConceptualRoutingReservoir ,
         aio:Muskingum-Cunge ;
-    aiowf:fillsRole aiowf:Role_Baseflow .
+    aiowf:fillsRole aiowf:Role_Baseflow ,
+        aiowf:Role_GroundwaterFlow ;
+    aiowf:hasInseparableRoles "false"^^xsd:boolean ;
+    skos:note "Draft for expert validation: as groundwater flow, a fast and a slow reservoir standing for the aquifer (karst conduits and matrix, GARDENIA-type models)."@en .
 
 ###  https://w3id.org/aio#VIC-RunoffGeneration
 aio:VIC-RunoffGeneration aiowf:canFeed aio:Clark-UH ,

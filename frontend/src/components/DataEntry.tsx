@@ -186,6 +186,7 @@ export type DataState = {
   page?: number; layer?: LayerId; area?: string; sheds?: string[]; entity?: string | null;
   data?: DataItem[]; challenge?: string | null; objective?: string | null; outputs?: string[]; level?: Readiness | null;
   scenario?: string | null;
+  from?: number | null; to?: number | null;   // the years the study covers
 };
 
 // The period the study looks at. Asked here only: with a study area, it decides which datasets
@@ -219,6 +220,11 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
   const [picked, setPicked] = useState<string[]>(initial?.sheds ?? []);   // watersheds chosen inside the region
   const [entity, setEntity] = useState<string | null>(initial?.entity ?? null);
   const [scenario, setScenario] = useState<string | null>(initial?.scenario ?? null);
+  const [from, setFrom] = useState<number | null>(initial?.from ?? null);
+  const [to, setTo] = useState<number | null>(initial?.to ?? null);
+  // a year typed in full (4 digits) counts; anything else is ignored until it is
+  const period = { period_start: from && from >= 1800 && from <= 2200 ? from : null,
+                   period_end: to && to >= 1800 && to <= 2200 ? to : null };
   const [entities, setEntities] = useState<Ref[]>([]);
   // ---- page 2: data ----
   const [variables, setVariables] = useState<DeclarableVariable[]>([]);
@@ -293,13 +299,13 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
   }, [region, sheds, picked]);
 
   // everything is re-assessed whenever an answer changes (a little after, to group changes)
-  const bodyKey = JSON.stringify({ area, entity, data, challenge, objective, outputs, scenario });
+  const bodyKey = JSON.stringify({ area, entity, data, challenge, objective, outputs, scenario, period });
   useEffect(() => {
     if (!area) return;
     const mine = ++latest.current;
     const timer = setTimeout(() => {
       setBusy(true);
-      assess({ area, entity, data, challenge, objective, outputs, scenario })
+      assess({ area, entity, data, challenge, objective, outputs, scenario, ...period })
         .then((found) => { if (mine === latest.current) { setResult(found); setError(null); } })
         .catch((e) => { if (mine === latest.current) setError(String(e)); })
         .finally(() => { if (mine === latest.current) setBusy(false); });
@@ -308,12 +314,12 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bodyKey]);
 
-  const stateKey = JSON.stringify([page, region?.layer, region?.feature.properties.id, picked, entity, data, challenge, objective, outputs, level, scenario]);
+  const stateKey = JSON.stringify([page, region?.layer, region?.feature.properties.id, picked, entity, data, challenge, objective, outputs, level, scenario, from, to]);
   useEffect(() => {
     if (!onState || pendingArea.current) return;
     const state: DataState = {
       page, layer: region?.layer ?? layerId, area: region?.feature.properties.id, sheds: picked, entity,
-      data, challenge, objective, outputs, level, scenario,
+      data, challenge, objective, outputs, level, scenario, from, to,
     };
     const summary = region
       ? `${area?.name ?? region.feature.properties.name} · ${data.length} data${challenge ? " · goal chosen" : ""}`
@@ -734,6 +740,14 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
                       <option value="">any period</option>
                       {PERIODS.map((p) => <option key={p.id} value={p.id} title={p.title}>{p.label}</option>)}
                     </select>
+                  </label>
+                  <label className="inline-field" title="The years your study covers: the data feeding each workflow must cover them">
+                    <span>years</span>
+                    <input className="input year" type="number" inputMode="numeric" placeholder="from" min={1800} max={2200}
+                           value={from ?? ""} onChange={(e) => setFrom(e.target.value ? Number(e.target.value) : null)} />
+                    <span>–</span>
+                    <input className="input year" type="number" inputMode="numeric" placeholder="to" min={1800} max={2200}
+                           value={to ?? ""} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : null)} />
                   </label>
                 </div>
                 {!result?.outputs && <p className="muted">Assessing…</p>}

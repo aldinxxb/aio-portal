@@ -52,11 +52,14 @@ ALREADY_APPLIED = {
 def make(k, challenge: str, objective: str | None = None, intent: str | None = None,
          scenario: str | None = None, entity: str | None = None, drivers=(), outputs=(),
          available=(), area_km2: float | None = None, datasets: list[str] | None = None,
-         area_known: bool = False) -> SimpleNamespace:
+         area_known: bool = False, period: tuple[int | None, int | None] | None = None,
+         periods: dict[str, tuple[int | None, int | None]] | None = None) -> SimpleNamespace:
     """The study as the rules see it.
 
     datasets: the datasets that can feed the study (those covering the area); None = the
     whole catalogue. area_known: datasets were narrowed to the study area (for the wording).
+    period: the years the study covers (first, last); periods: the years of the user's own
+    series, {variable: (first, last)}.
     """
     problem = SimpleNamespace(challenge=challenge, objective=objective, intent=intent, scenario=scenario,
                               entity=entity, drivers=list(drivers), outputs=list(outputs),
@@ -72,6 +75,12 @@ def make(k, challenge: str, objective: str | None = None, intent: str | None = N
         method_rules=[r for r in found if r["kind"] == "method"],
         driver_variables={d: set(k.driver_variables.get(d, set())) for d in effective},
         entity_processes=set(k.entity_processes.get(entity, set())) if entity else set(),
+        # what the water body does that matters for THIS challenge (an urban area's recharge
+        # does not matter for a flood); all its processes when none does
+        entity_relevant=(set(k.entity_processes.get(entity, set())) & set(k.primary.get(challenge, set())))
+        or set(k.entity_processes.get(entity, set())) if entity else set(),
+        period=period if period and any(period) else None,
+        periods=dict(periods or {}),
         data_rules=[],
     )
     pool = set(k.datasets) if datasets is None else set(datasets)
@@ -317,11 +326,18 @@ def extra_rules(study) -> list[dict]:
                           "A study of a water body needs at least one of the processes that body takes part in.",
                           [entity], touches))
 
+        relevant = study.entity_relevant
+        narrowed = relevant != procs
+
         def share(k, W, s):
-            hit = W.covers & procs
-            return (len(hit) / len(procs), f"{len(hit)} of {len(procs)}: " + (names(k, hit) or "none"))
+            hit = W.covers & relevant
+            return (len(hit) / len(relevant), f"{len(hit)} of {len(relevant)}"
+                    + (f" that matter for {names(k, [study.challenge]).lower()}" if narrowed else "")
+                    + ": " + (names(k, hit) or "none"))
         found.append(rule("Study_EntityShare", f"processes of the {study.entity_name} covered", "soft", 0.15,
-                          "The more of the water body's processes a workflow models, the more complete the answer.",
+                          "The more of the water body's processes a workflow models, the more complete the answer."
+                          " Only those that matter for the challenge count (an urban area's recharge does not"
+                          " change a flood).",
                           [entity], share))
 
     if entity in AQUIFERS - {"KarstAquifer"}:          # karst: see Study_KarstReservoir
@@ -453,6 +469,49 @@ def extra_rules(study) -> list[dict]:
                           f"Across {area:,.0f} km², water takes days to reach the outlet: it must be routed.",
                           ["area"], lambda k, W, s: ("pass", "routes the flow in the channels")
                           if "ChannelFlow" in W.covers else ("fail", "no routing step")))
+    # ---- calibration: parameters the measured series can identify -------------------
+    def identifiable(k, W, s):
+        calibration = W.verdict["calibration"]
+        if not calibration["needed"] or not W.calibrated:
+            return "unknown", "nothing to calibrate"
+        series = calibration.get("measured", [])
+        if not series:
+            return "unknown", "no measured series (see the calibration note)"
+        limit = config.MAX_CALIBRATION_PARAMETERS * len(series)
+        detail = f"{W.calibrated} calibrated parameters for {len(series)} measured series ({names(k, series)})"
+        if W.calibrated <= limit:
+            return "pass", detail
+        return "fail", detail + ": fix some from the literature or add a second series (e.g. a groundwater level)"
+    found.append(rule("Study_Identifiable", "parameters the data can identify", "soft", 0.10,
+                      f"One observed series constrains about {config.MAX_CALIBRATION_PARAMETERS} parameters:"
+                      " beyond that, many parameter sets fit equally well and the results are not trustworthy.",
+                      ["calibration"], identifiable))
+
+    # ---- steps that must share their spatial units ---------------------------------
+    def interfaces(k, W, s):
+        roles = W.verdict.get("roles_of", {})
+        checked, bad = 0, []
+        for i in k.interfaces:
+            if not i["spatial_match"]:
+                continue
+            for a in W.methods:
+                for b in W.methods:
+                    if a == b or i["from"] not in roles.get(a, []) or i["to"] not in roles.get(b, []):
+                        continue
+                    checked += 1
+                    ra = set(k.facts.get(a, {}).get("hasSpatialRepresentation", []))
+                    rb = set(k.facts.get(b, {}).get("hasSpatialRepresentation", []))
+                    if ra and rb and not (ra & rb) and not ({"UnitLevelFormulation"} & (ra | rb)):
+                        bad.append(f"{names(k, [a])} → {names(k, [b])}")
+        if not checked:
+            return "unknown", "no link that needs matching units"
+        return ("pass", "linked steps share their spatial units") if not bad else \
+            ("fail", "different spatial units: " + "; ".join(bad))
+    found.append(rule("Study_SpatialMatch", "linked steps share their spatial units", "soft", 0.10,
+                      "Runoff produced per sub-basin cannot feed a grid-cell transform (or the reverse)"
+                      " without an aggregation step, which adds error.",
+                      ["workflow"], interfaces))
+
     if area is not None:
         def scale(k, W, s, a=area):
             ranges = {m: [k.scale_km2[x] for x in W.scales.get(m, set()) if x in k.scale_km2] for m in W.methods}
@@ -487,6 +546,28 @@ GRID_RULE = {"id": "Study_ForcingGrid", "label": "open data finer than the study
              "weight": 0.10, "because": ["area"],
              "rationale": "A grid cell larger than the catchment averages the rain over land that is not in it:"
                           " peaks are smoothed and misplaced."}
+
+
+CLASS_RULE = {"id": "Study_ClassificationMaps", "label": "maps finer than the zones to delimit", "strength": "soft",
+              "weight": 0.10, "because": ["Classification"],
+              "rationale": "Zones can only be as sharp as the land-cover, soil and terrain maps behind them:"
+                           " at least about 100 cells over the area."}
+PERIOD_RULE = {"id": "Study_PeriodCovered", "label": "data over your study period", "strength": "soft",
+               "weight": 0.15, "because": ["period"],
+               "rationale": "A model can only be run and checked over years its forcing and its"
+                            " observations cover."}
+
+
+def year(date: str | None) -> int | None:
+    return int(date[:4]) if date and date[:4].isdigit() else None
+
+
+def dataset_covers(facts: dict, first: int, last: int) -> bool:
+    """A dataset's period covers the years (no end date = still updated; no dates = a map)."""
+    start, end = year(facts.get("start")), year(facts.get("end"))
+    if start is None and end is None:
+        return facts.get("nature") not in ("TimeSeriesRecord", "RealTimeFeed")
+    return (start is None or start <= first) and (end is None or end >= last)
 
 
 def run_extra(k, study, W) -> list[tuple]:
@@ -580,6 +661,47 @@ def judge(k, study, verdict: dict, input_kind) -> dict:
                 ("coarser than your area: " + ", ".join(f"{names(k, [v])} {g:g} km" for v, g in coarse)
                  + "; prefer local stations or a finer product") if coarse else
                 "finest grids: " + ", ".join(f"{names(k, [v])} {g:g} km" for v, g in fine))
+
+    # classification: the static maps must be finer than the zones they delimit
+    if study.objective == "Classification" and study.area_km2:
+        statics = [i["id"] for i in verdict["inputs"] + verdict["parameters"]
+                   if input_kind(i["id"]) == "static" and i["state"] == "open_data"]
+        need = (study.area_km2 / 100) ** 0.5            # at least ~100 cells over the area
+        coarse, fine = [], []
+        for v in statics:
+            sizes = [k.datasets[d]["grid_km"][v] for d in study.pool
+                     if d in k.datasets and v in k.datasets[d].get("grid_km", {})]
+            if sizes:
+                (fine if min(sizes) <= need else coarse).append((v, min(sizes)))
+        if coarse or fine:
+            add(CLASS_RULE, "fail" if coarse else "pass",
+                (f"coarser than {need:.2g} km (100 cells over your area): "
+                 + ", ".join(f"{names(k, [v])} {g:g} km" for v, g in coarse)) if coarse else
+                "fine enough: " + ", ".join(f"{names(k, [v])} {g:g} km" for v, g in fine))
+
+    # the study period: the series feeding the workflow must cover it
+    if study.period:
+        first, last = study.period
+        first = first or last
+        last = last or first
+        targets = set(verdict["calibration"].get("measured", []))
+        wanted = {v: state for v, state in series.items()}
+        wanted.update({v: "open_data" for v in targets if v not in study.available})
+        covered, short = [], []
+        for v, state in wanted.items():
+            # an open dataset of the area over the whole period, or the user's own series
+            ok = any(dataset_covers(k.datasets.get(src["dataset"], {}), first, last)
+                     for src in k.data.get(v, []) if src["dataset"] in study.pool)
+            if not ok and (state == "have" or v in study.available):
+                start, end = study.periods.get(v, (None, None))
+                if start is None and end is None:
+                    continue                           # the user's series: years not given
+                ok = (start is None or start <= first) and (end is None or end >= last)
+            (covered if ok else short).append(v)
+        if covered or short:
+            add(PERIOD_RULE, "fail" if short else "pass",
+                (f"no series over {first}–{last} for " + names(k, short)) if short else
+                f"{first}–{last} covered for " + names(k, covered))
 
     known = [r for r in results if r["strength"] == "soft" and r["score"] is not None and r["weight"] > 0]
     total = sum(r["weight"] for r in known)

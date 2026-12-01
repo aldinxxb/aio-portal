@@ -89,7 +89,7 @@ def test_current_conditions_check_that_data_is_still_updated():
 def test_entity_coverage_and_fit_are_reported():
     chain = workflows(challenge="Flood", entity="UrbanArea", available_variables=["Precipitation"])[0]
     share = rule(chain, "Study_EntityShare")
-    assert share and "of 5" in share["detail"]
+    assert share and "of 2 that matter for flood" in share["detail"]   # infiltration, runoff
     assert 0 <= chain["study_fit"]["fit"] <= 1
 
 
@@ -235,3 +235,62 @@ def test_a_past_study_prefers_observed_data():
     ids = [r["id"] for r in client.post("/requirements", json={
         "challenge": "Drought", "scenario": "HistoricalScenario"}).json()]
     assert "Req_ObservedData" in ids
+
+
+# ---- rules added before the workshop: period, identifiability, spatial units, maps; karst ----
+
+ADOUR = {"layer": "basins", "id": "FRF", "name": "Adour-Garonne", "bbox": [-1.8, 42.7, 4.3, 46.4]}
+OWN = [{"variable": "Precipitation", "step": "Daily", "start": 2000, "end": 2020, "form": "series"},
+       {"variable": "Discharge", "step": "Daily", "start": 2005, "end": 2020, "form": "series"}]
+
+
+def assessed(**body) -> list[dict]:
+    response = client.post("/opendata/assess", json={"area": ADOUR, "data": OWN, **body})
+    assert response.status_code == 200, response.text
+    return response.json()["workflows"]["chains"]
+
+
+def test_karst_gets_a_reservoir_workflow_first():
+    found = workflows(challenge="Drought", entity="KarstAquifer", outputs=["GroundwaterLevelSeries"],
+                      available_variables=["Precipitation"])
+    assert found[0]["id"] == "RC_GARDENIA_Karst"
+    assert rule(found[0], "Study_KarstReservoir")["status"] == "pass"
+
+
+def test_study_period_is_checked_against_own_and_open_series():
+    found = assessed(challenge="Drought", objective="Simulation", outputs=["LowFlowIndicator"],
+                     period_start=1980, period_end=2020)
+    statuses = {rule(c, "Study_PeriodCovered")["status"] for c in found if rule(c, "Study_PeriodCovered")}
+    assert statuses == {"pass", "fail"}           # it tells workflows apart
+    # own rainfall starts in 2000, but open rainfall of the area covers 1980: not reported short
+    for c in found:
+        r = rule(c, "Study_PeriodCovered")
+        if r and r["status"] == "fail":
+            assert "precipitation" not in r["detail"].split("for", 1)[1]
+
+
+def test_identifiability_counts_parameters_per_measured_series():
+    found = workflows(challenge="Flood", available_variables=["Precipitation", "Discharge"])
+    details = [rule(c, "Study_Identifiable")["detail"] for c in found if rule(c, "Study_Identifiable")]
+    assert details and all("measured series" in d for d in details)
+
+
+def test_linked_steps_with_different_spatial_units_are_flagged(k):
+    steps = [{"method": "GR4Jmodel", "role": "Role_ExcessRainfall", "software": "Python-R"},   # lumped
+             {"method": "ModClark", "role": "Role_RunoffTransform", "software": "HEC-HMS"}]    # gridded
+    verdict = chains.evaluate(k, steps, chains.context(study=studyrules.make(k, "Flood")), "Flood")
+    match = next(r for r in verdict["study"]["rules"] if r["id"] == "Study_SpatialMatch")
+    assert match["status"] == "fail" and "Clark" in match["detail"]
+
+
+def test_classification_checks_the_map_resolution():
+    found = assessed(challenge="Flood", objective="Classification", outputs=["FloodHazardMap"])
+    assert any(rule(c, "Study_ClassificationMaps") for c in found)
+
+
+def test_method_ranking_includes_the_fit_of_its_best_workflow():
+    body = client.post("/recommend", json={"challenge": "Drought", "entity": "KarstAquifer",
+                                           "outputs": ["GroundwaterLevelSeries"],
+                                           "available_variables": ["Precipitation"]}).json()
+    fits = {r["id"]: r["study_fit"] for r in body["results"] if r.get("study_fit")}
+    assert fits.get("Two-zoneGroundwaterModel", {}).get("fit", 0) > fits.get("FiniteDifferenceGroundwaterFlow", {}).get("fit", 1)

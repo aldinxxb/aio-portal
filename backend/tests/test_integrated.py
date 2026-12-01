@@ -162,7 +162,7 @@ def test_a_left_out_main_process_stays_reported_but_is_not_refilled():
 
 def test_every_multi_role_method_is_stated_in_the_ontology(k):
     several = [m for m, facts in k.facts.items() if len(facts.get("fillsRole", [])) > 1]
-    assert len(several) == 12
+    assert len(several) == 14   # + the two groundwater reservoirs (baseflow or groundwater flow)
     assert all(k.separability_source[m] == "stated" for m in several)
     assert "unknown" not in {k.separability[m] for m in several}        # nothing left to guess
 

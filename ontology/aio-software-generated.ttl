@@ -1379,3 +1379,84 @@ aiosw:RC_TELEMAC2D_GAIA_S3 a aiosw:ChainStep ,
     aiosw:stepSoftware aio:TELEMAC ;
     aiosw:usesMethod aio:FiniteVolumeSedimentTransport ;
     rdfs:label "TELEMAC-2D + GAIA morphodynamics – 3: FiniteVolumeSedimentTransport"@en .
+
+#################################################################
+#    GARDENIA (BRGM): karst springs and aquifer levels - DRAFT FOR EXPERT VALIDATION
+#    (also in the tables of build_software_ttl.py)
+#################################################################
+
+###  https://w3id.org/aio/software#Module_GARDENIA_SoilMoistureAccounting
+aiosw:Module_GARDENIA_SoilMoistureAccounting a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:SoilMoistureAccounting ;
+    aiosw:moduleName "Soil reservoir (U) with overflow to the intermediate reservoir"@en ;
+    aiosw:moduleOf aio:GARDENIA ;
+    aiosw:moduleResolution "recharge areas 1–10 000 km²"@en ;
+    aiosw:moduleSpatialUnit "recharge area (lumped)"@en ;
+    aiosw:moduleTimeStep "daily (or 5-day, monthly)"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "Soil reservoir (U) with overflow to the intermediate reservoir (GARDENIA)"@en .
+
+###  https://w3id.org/aio/software#Module_GARDENIA_Two_zoneGroundwaterModel
+aiosw:Module_GARDENIA_Two_zoneGroundwaterModel a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:Two-zoneGroundwaterModel ;
+    aiosw:moduleName "Intermediate (H) and groundwater (G1, G2) reservoirs: spring flow and level at a well"@en ;
+    aiosw:moduleOf aio:GARDENIA ;
+    aiosw:moduleResolution "recharge areas 1–10 000 km²"@en ;
+    aiosw:moduleSpatialUnit "aquifer (lumped)"@en ;
+    aiosw:moduleTimeStep "daily"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "Intermediate (H) and groundwater (G1, G2) reservoirs: spring flow and level at a well (GARDENIA)"@en .
+
+###  https://w3id.org/aio/software#RC_GARDENIA_Karst
+aiosw:RC_GARDENIA_Karst a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:GARDENIA ,
+        aio:Python-R ;
+    aiosw:coversProcess aio:Baseflow ,
+        aio:Evapotranspiration ,
+        aio:GroundWaterFlow ,
+        aio:Infiltration ,
+        aio:Recharge ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:OfflineOneWay ;
+    aiosw:hasStep aiosw:RC_GARDENIA_Karst_S1 ,
+        aiosw:RC_GARDENIA_Karst_S2 ,
+        aiosw:RC_GARDENIA_Karst_S3 ,
+        aiosw:RC_GARDENIA_Karst_S4 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_RechargeGroundwater ;
+    rdfs:label "GARDENIA reservoirs (karst spring, aquifer level)"@en ;
+    skos:note "Lumped reservoirs calibrated on spring flow and a piezometer: the usual tool for karst and small aquifers in France (BRGM). PET is computed beforehand (or taken from Météo-France). Draft for expert validation."@en .
+
+aiosw:RC_GARDENIA_Karst_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:HargeavesMethod ;
+    rdfs:label "GARDENIA reservoirs – 1: Hargreaves method"@en .
+
+aiosw:RC_GARDENIA_Karst_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:GARDENIA ;
+    aiosw:usesMethod aio:SoilMoistureAccounting ;
+    rdfs:label "GARDENIA reservoirs – 2: soil moisture accounting"@en .
+
+aiosw:RC_GARDENIA_Karst_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:GARDENIA ;
+    aiosw:usesMethod aio:SoilMoistureAccounting ;
+    rdfs:label "GARDENIA reservoirs – 3: soil reservoir overflow (fast runoff)"@en .
+
+aiosw:RC_GARDENIA_Karst_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_GroundwaterFlow ;
+    aiosw:stepSoftware aio:GARDENIA ;
+    aiosw:usesMethod aio:Two-zoneGroundwaterModel ;
+    rdfs:label "GARDENIA reservoirs – 4: two-zone groundwater"@en .

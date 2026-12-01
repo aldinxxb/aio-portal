@@ -1646,6 +1646,7 @@ html { zoom: var(--zoom); }
 .goal-head-row h4 { margin-bottom: 0; }
 .inline-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .inline-field .select { width: auto; padding: 4px 8px; font-size: 13px; }
+.inline-field .input.year { width: 76px; padding: 4px 6px; font-size: 13px; }
 
 /* ================= one way through every flow ================= */
 /* the banner after the first page: one line */

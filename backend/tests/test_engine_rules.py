@@ -96,6 +96,9 @@ def test_scores_follow_the_soft_rules():
     scored = [r for r in body["results"] if r["score"] is not None]
     assert scored
     for r in scored:
-        expected = min(1.0, max(0.0, r["base_score"] + r["rule_adjustment"]))
-        assert abs(r["score"] - expected) < 0.002
+        ruled = min(1.0, max(0.0, r["base_score"] + r["rule_adjustment"]))
+        # then 30% comes from the fit of the best workflow using the method (0.5 when in none)
+        fit = r["study_fit"]["fit"] if r.get("study_fit") else 0.5
+        expected = 0.3 * fit + 0.7 * ruled
+        assert abs(r["score"] - expected) < 0.003
         

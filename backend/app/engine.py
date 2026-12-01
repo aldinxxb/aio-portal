@@ -240,6 +240,10 @@ def two_views(k, result: dict, available: set[str]) -> dict:
     }
 
 
+# share of a method's score given by the fit of its best workflow (the rest: data and processes)
+STUDY_SHARE = 0.3
+
+
 def recommend(validated: dict, use_rules: bool | None = None) -> dict:
     """Take a validated URR (see urr.validate) and return ranked, explained methods.
 
@@ -282,6 +286,26 @@ def recommend(validated: dict, use_rules: bool | None = None) -> dict:
         requirements_found = judged["requirements"]
         verdicts = {v["id"]: v for v in judged["methods"]}
         results, excluded_methods = apply_verdicts(results, verdicts)
+
+    # how well the workflows built with each method fit the whole study (goal, water body,
+    # area, data...): the same rules as the recommended workflows, so both views agree
+    if use_rules or urr.get("entity"):
+        best: dict[str, tuple[float, str]] = {}
+        for chain in chains_for(validated)["chains"]:
+            fit = (chain.get("study_fit") or {}).get("fit")
+            if fit is None:
+                continue
+            for step in chain["steps"]:
+                m = step["method"]["id"]
+                if m not in best or fit > best[m][0]:
+                    best[m] = (fit, chain["label"])
+        for result in results:
+            fit, label = best.get(result["id"], (None, None))
+            result["study_fit"] = None if fit is None else {"fit": fit, "workflow": label}
+            if result["score"] is not None:
+                result.setdefault("base_score", result["score"])
+                result["score"] = round(STUDY_SHARE * (0.5 if fit is None else fit)
+                                        + (1 - STUDY_SHARE) * result["score"], 3)
 
     # methods that would need the data to be split into finer steps come last
     results.sort(key=lambda r: (r["time_step"]["needs_disaggregation"], sort_key(r)))

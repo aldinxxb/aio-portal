@@ -184,3 +184,21 @@ aio:SoilMoistureAccounting aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComp
 aio:TemperatureIndexMethod aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
 aio:Two-zoneGroundwaterModel aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
 aio:VIC-RunoffGeneration aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:MediumCost .
+
+#################################################################
+#    Karst and small aquifers - DRAFT FOR EXPERT VALIDATION
+#################################################################
+
+###  https://w3id.org/aio#GARDENIA
+aio:GARDENIA a aio:SoftwarePlatform ,
+        owl:NamedIndividual ;
+    aio:developedBy "BRGM (French geological survey)" ;
+    aio:hasLicenceCategory aio:FreewareClosedSource ;
+    aio:isFreeOfCharge "true"^^xsd:boolean ;
+    aio:isOpenSource "false"^^xsd:boolean ;
+    rdfs:label "GARDENIA"@en ;
+    skos:altLabel "Global A Réservoirs pour la simulation des DÉbits et des NIveaux Aquifères"@fr ;
+    skos:note "Lumped reservoir model (soil, intermediate and groundwater reservoirs) simulating river or spring flow and the groundwater level at a well from rainfall and PET. Widely used in France for karst springs and aquifer levels. Free download from BRGM."@en .
+
+aio:SoilMoistureAccounting aio:canBeImplementedIn aio:GARDENIA .
+aio:Two-zoneGroundwaterModel aio:canBeImplementedIn aio:GARDENIA .
