@@ -28,10 +28,10 @@ const STEPS = [
   { title: "Your data", sub: "what you already have" },
   { title: "Diagnosis", sub: "fit and improvements" },
 ];
-const MORE: { field: "output_step" | "intent" | "scenario" | "entity"; label: string }[] = [
+// The decision intent is no longer asked (it repeated the objective), and the scenario follows
+// from the driver (climate -> future, land use or works -> what-if): see requirements.effective_scenario.
+const MORE: { field: "output_step" | "entity"; label: string }[] = [
   { field: "output_step", label: "Time step of the results" },
-  { field: "intent", label: "Decision intent" },
-  { field: "scenario", label: "Scenario" },
   { field: "entity", label: "Water entity" },
 ];
 

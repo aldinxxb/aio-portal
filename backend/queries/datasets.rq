@@ -9,7 +9,7 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 # One row per combination: the Python side groups the rows.
 SELECT DISTINCT ?dataset ?datasetLabel ?variable ?variableLabel
                 ?publisher ?publisherLabel ?area ?areaLabel ?page
-                ?start ?end ?ongoing ?natureLabel
+                ?start ?end ?ongoing ?nature ?natureLabel
                 ?timeStep ?gridMeters ?gridDegrees
 WHERE {
   ?dataset a dcat:Dataset ;

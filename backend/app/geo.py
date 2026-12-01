@@ -15,6 +15,7 @@ Sources (public, free of charge):
   france-geojson (simplified IGN boundaries) https://github.com/gregoiredavid/france-geojson
 """
 import json
+import math
 import pathlib
 import threading
 
@@ -178,6 +179,32 @@ def layer(name: str) -> dict:
                 path.write_text(json.dumps(built, separators=(",", ":")), encoding="utf-8")
                 _memory[name] = built
     return _memory[name]
+
+
+def area_km2(layer_name: str, area_id: str) -> float | None:
+    """Surface of one area of a layer, in km² (rings in degrees, projected locally).
+
+    Precise enough for the rules that use it (small catchment < 50 km², large basin
+    > 10 000 km²); the simplified outline changes it by a few percent at most.
+    """
+    try:
+        area = next((f for f in layer(layer_name)["features"] if f["properties"]["id"] == area_id), None)
+    except Exception:                                   # layer not available: size unknown
+        return None
+    if area is None:
+        return None
+    return polygons_km2(area["geometry"]["coordinates"])
+
+
+def polygons_km2(polygons: list) -> float:
+    """Surface of a MultiPolygon in degrees (lon, lat), in km²."""
+    total = 0.0
+    for polygon in polygons:
+        for i, ring in enumerate(polygon):
+            lat0 = math.radians(sum(y for _, y in ring) / len(ring))
+            km = [[x * 111.32 * math.cos(lat0), y * 110.57] for x, y in ring]
+            total += ring_area(km) * (1 if i == 0 else -1)   # inner rings are holes
+    return round(total, 1)
 
 
 def layers() -> list[dict]:

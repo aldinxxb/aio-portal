@@ -25,7 +25,7 @@ from types import SimpleNamespace
 
 from pydantic import BaseModel, Field
 
-from app import chains, knowledge, ontology, requirements, timesteps
+from app import chains, geo, knowledge, ontology, requirements, studyrules, timesteps
 from app.chains import get, ref, refs
 
 METROPOLITAN = "MetropolitanFrance"
@@ -54,6 +54,9 @@ class AssessRequest(BaseModel):
     data: list[DataItem] = Field(default_factory=list)
     challenge: str | None = None
     objective: str | None = None
+    intent: str | None = None
+    scenario: str | None = None
+    drivers: list[str] = Field(default_factory=list)
     outputs: list[str] = Field(default_factory=list)
 
 
@@ -245,9 +248,19 @@ def assess(k, body: AssessRequest) -> dict:
     steps = [d.step for d in body.data if d.step and d.step in k.hours and roles_of(k, d.variable)[0] == "forcing"]
     data_step = max(steps, key=lambda s: k.hours[s]) if steps else None
 
-    def context(objective: str | None = None):
-        return chains.context(available=hand, data_step=data_step, modes=modes_of(objective),
-                              obtainable=supply, measured=measured)
+    # the study's rules judge every workflow with the datasets of THIS area and its size
+    area_km2 = geo.area_km2(body.area.layer, body.area.id) if body.area else None
+    in_area = [d["id"] for d in discovered if d["coverage"] == "full"]
+
+    def context(objective: str | None = None, full: bool = False):
+        if not body.challenge or not full:
+            return chains.context(available=hand, data_step=data_step, modes=modes_of(objective),
+                                  obtainable=supply, measured=measured)
+        study = studyrules.make(k, body.challenge, objective, body.intent, body.scenario, body.entity,
+                                body.drivers, body.outputs, hand, area_km2=area_km2,
+                                datasets=in_area if body.area else None, area_known=bool(body.area))
+        return chains.context(available=hand, data_step=data_step, modes=studyrules.hard_modes(study),
+                              obtainable=supply, measured=measured, study=study)
 
     result: dict = {
         "area": body.area.model_dump() if body.area else None,
@@ -256,6 +269,7 @@ def assess(k, body: AssessRequest) -> dict:
                    "full": sum(1 for d in discovered if d["coverage"] == "full")},
         "roles": classify(k, body.data),
         "data_step": ref(k, data_step),
+        "area_km2": area_km2,
     }
 
     # ---- step 4: what the data enables, challenge by challenge ----------------------
@@ -316,7 +330,8 @@ def assess(k, body: AssessRequest) -> dict:
         return result
 
     # ---- step 7: runnable workflows, and the next dataset to add ----------------------------
-    recommended = chains.recommend(k, body.challenge, list(body.outputs), context(body.objective), generated=3)
+    recommended = chains.recommend(k, body.challenge, list(body.outputs), context(body.objective, full=True),
+                                   generated=3)
     for c in recommended["chains"]:
         c["readiness"] = readiness(c)
     recommended["chains"].sort(key=lambda c: ({"hand": 0, "area": 1, "none": 2}[c["readiness"]],

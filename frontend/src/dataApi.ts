@@ -76,6 +76,7 @@ export type AssessBody = {
   challenge: string | null;
   objective: string | null;
   outputs: string[];
+  scenario?: string | null;   // the period studied: it decides which data are needed
 };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

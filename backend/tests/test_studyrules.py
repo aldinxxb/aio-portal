@@ -1,0 +1,237 @@
+"""Study rules on whole workflows: reference cases a hydrologist would expect.
+
+Each case is a study (goal, scenario, water entity, area...) and what an expert would
+recommend or refuse for it. A new rule must not silently break one of them.
+"""
+import pytest
+from fastapi.testclient import TestClient
+
+from app import chains, geo, knowledge, studyrules
+from app.main import app
+
+client = TestClient(app)
+
+
+@pytest.fixture(scope="module")
+def k():
+    return knowledge.load()
+
+
+def workflows(**body) -> list[dict]:
+    body.setdefault("outputs", ["Hydrograph"])
+    response = client.post("/chains", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()["chains"]
+
+
+def rule(chain: dict, rule_id: str) -> dict | None:
+    return next((r for r in (chain["study_fit"] or {}).get("rules", []) if r["id"] == rule_id), None)
+
+
+# ---- reference cases -----------------------------------------------------------------------
+
+def test_large_basin_low_flows_prefer_routed_continuous_models():
+    """Low flows on a Loire-sized basin: a routed, spatial, continuous model, not a lumped one."""
+    found = workflows(challenge="Drought", objective="Simulation", outputs=["LowFlowIndicator"],
+                      area_km2=110_000, available_variables=["Precipitation", "AirTemperature"])
+    top = [c["id"] for c in found[:3]]
+    assert set(top) <= {"RC_SWAT_ContinuousWB", "RC_MIKESHE_MIKE11", "RC_MIKESHE_LinearReservoirSZ"}
+    gr4j = next(c for c in found if c["id"] == "RC_GR4J_Daily")
+    assert rule(gr4j, "Study_LargeBasinRouting")["status"] == "fail"
+    assert found.index(gr4j) > 2
+
+
+def test_long_period_outputs_need_continuous_runs():
+    for chain in workflows(challenge="Drought", outputs=["LowFlowIndicator"]):
+        modes = {m["id"] for m in chain["temporal_modes"]}
+        assert not modes or "Continuous" in modes or chain["status"] == "check"   # no mode recorded: unknown
+
+
+def test_aquifer_study_flags_flood_workflows_without_groundwater():
+    found = workflows(challenge="Flood", entity="Aquifer", available_variables=["Precipitation"])
+    flagged = [c for c in found if any("process of the aquifer" in r for r in c["reasons"])]
+    assert flagged, "some flood workflows model no aquifer process"
+    groundwater = {"Baseflow", "GroundWaterFlow", "Recharge", "PollutantTransport"}
+    for chain in found:
+        if chain not in flagged:
+            assert {p["id"] for p in chain["covers"]} & groundwater
+
+
+def test_urbanization_impact_needs_the_driver_as_input():
+    found = workflows(challenge="Flood", intent="ImpactAnalysis", scenario="WhatIfScenario",
+                      drivers=["Urbanization"], available_variables=["Precipitation"])
+    runnable = [c for c in found if c["status"] == "runnable"]
+    assert runnable
+    for chain in runnable:
+        assert rule(chain, "Req_DriverIsInput")["status"] == "pass"
+    # "place the change" is a preference: a lumped workflow stays, with a lower fit
+    placed = [c["study_fit"]["fit"] for c in runnable if rule(c, "Study_LandChangeDistributed")["status"] == "pass"]
+    lumped = [c["study_fit"]["fit"] for c in runnable if rule(c, "Study_LandChangeDistributed")["status"] == "fail"]
+    assert placed and (not lumped or max(lumped) < min(placed))
+
+
+def test_future_climate_without_projections_is_explained():
+    found = workflows(challenge="ClimateChange", outputs=["GroundwaterLevelSeries"],
+                      available_variables=["Precipitation"])
+    assert found
+    for chain in found:
+        assert any("climate projections" in r for r in chain["reasons"])
+        assert "climate projections preferred" not in [r["label"] for r in chain["study_fit"]["rules"]]
+
+
+def test_current_conditions_check_that_data_is_still_updated():
+    """The 'ongoing data' rule holds a literal (true), not a list of values: it must be applied."""
+    found = workflows(challenge="Flood", scenario="CurrentScenario")
+    statuses = {rule(c, "Req_OngoingData")["status"] for c in found if rule(c, "Req_OngoingData")}
+    assert statuses and statuses <= {"pass", "fail"}
+
+
+def test_entity_coverage_and_fit_are_reported():
+    chain = workflows(challenge="Flood", entity="UrbanArea", available_variables=["Precipitation"])[0]
+    share = rule(chain, "Study_EntityShare")
+    assert share and "of 5" in share["detail"]
+    assert 0 <= chain["study_fit"]["fit"] <= 1
+
+
+def test_without_a_problem_the_ranking_still_works():
+    found = workflows(challenge="Flood", outputs=[])
+    assert found and all(c["score"] is not None for c in found)
+
+
+# ---- rules adapted to the context --------------------------------------------------------
+
+def test_threshold_detection_accepts_a_daily_step_for_drought():
+    labels = [r["label"] for r in client.post("/requirements", json={
+        "challenge": "Drought", "objective": "ThresholdDetection"}).json()]
+    assert "daily or finer time step preferred" in labels
+    flood = [r["label"] for r in client.post("/requirements", json={
+        "challenge": "Flood", "objective": "ThresholdDetection"}).json()]
+    assert "fine time step preferred" in flood
+
+
+def test_threshold_detection_with_outputs_asks_for_the_output_not_any_state():
+    ids = [r["id"] for r in client.post("/requirements", json={
+        "challenge": "Flood", "objective": "ThresholdDetection", "outputs": ["Hydrograph"]}).json()]
+    assert "Req_ProducesStateVariable" not in ids
+    assert "Req_ProducesExpectedOutput" in ids
+
+
+def test_small_flood_catchment_wants_an_hourly_step(k):
+    steps = [{"method": s["method"], "role": s["role"], "software": s["software"]}
+             for s in k.chains["RC_GR4J_Daily"]["steps"]]
+    study = studyrules.make(k, "Flood", outputs=["Hydrograph"], area_km2=20)
+    verdict = chains.evaluate(k, steps, chains.context(study=study), "Flood")
+    small = next(r for r in verdict["study"]["rules"] if r["id"] == "Study_SmallCatchmentStep")
+    assert small["status"] == "fail"
+
+
+def test_calibrating_against_modelled_data_is_called_circular(k):
+    steps = [{"method": s["method"], "role": s["role"], "software": s["software"]}
+             for s in k.chains["RC_GR4J_Daily"]["steps"]]
+    targets = set()
+    for s in steps:
+        targets |= set(k.facts[s["method"]].get("isCalibratedAgainst", []))
+    ctx = chains.context(obtainable=set(k.obtainable), measured=set())   # data exists, none measured
+    verdict = chains.evaluate(k, steps, ctx, "Drought")
+    assert any("copy another model" in r for r in verdict["reasons"])
+
+
+# ---- size of the study area --------------------------------------------------------------
+
+def test_area_of_a_square_degree_at_45_north():
+    square = [[[0, 44.5], [1, 44.5], [1, 45.5], [0, 45.5], [0, 44.5]]]
+    assert 8600 < geo.polygons_km2([square]) < 8900
+
+
+def test_area_of_a_basin_is_computed_from_its_outline():
+    area = geo.area_km2("basins", "FRF")             # Adour-Garonne, about 116 000 km²
+    if area is None:
+        pytest.skip("basin outlines not cached")
+    assert 90_000 < area < 140_000
+
+
+# ---- phase 2: facts added to the ontology (process basis, run cost, scale sizes, sea level) ----
+
+def test_karst_flags_darcy_groundwater():
+    """Karst flows through conduits: a Darcy-based groundwater step is not the right tool."""
+    found = workflows(challenge="Drought", entity="KarstAquifer", outputs=["GroundwaterLevelSeries"],
+                      available_variables=["Precipitation"])
+    swat_modflow = next(c for c in found if "MODFLOW" in c["label"])
+    assert rule(swat_modflow, "Study_KarstReservoir")["status"] == "fail"
+    assert "Darcy" in rule(swat_modflow, "Study_KarstReservoir")["detail"]
+
+
+def test_estuary_needs_the_sea_level_at_its_mouth():
+    found = workflows(challenge="Flood", entity="Estuary", available_variables=["Precipitation"])
+    with_sea = [c for c in found if rule(c, "Study_SeaBoundary")["status"] == "pass"]
+    without = [c for c in found if rule(c, "Study_SeaBoundary")["status"] == "fail"]
+    assert with_sea and without
+    assert all(c["status"] == "check" and any("sea level" in r for r in c["reasons"]) for c in without)
+
+
+def test_forecasting_prefers_workflows_without_heavy_steps():
+    found = workflows(challenge="Flood", objective="Forecasting", available_variables=["Precipitation"])
+    heavy = [c for c in found if rule(c, "Study_ForecastFast") and rule(c, "Study_ForecastFast")["status"] == "fail"]
+    assert heavy and all("heavy" in rule(c, "Study_ForecastFast")["detail"] for c in heavy)
+    assert any("2D" in rule(c, "Study_ForecastFast")["detail"] for c in heavy)
+
+
+def test_lumped_model_over_a_large_basin_is_out_of_its_range():
+    found = workflows(challenge="Drought", outputs=["LowFlowIndicator"], area_km2=116_000,
+                      available_variables=["Precipitation"])
+    gr4j = next(c for c in found if c["id"] == "RC_GR4J_Daily")
+    swat = next(c for c in found if c["id"] == "RC_SWAT_ContinuousWB")
+    assert rule(gr4j, "Study_ApplicationScale")["status"] == "fail"
+    assert rule(swat, "Study_ApplicationScale")["status"] == "pass"     # distributed: per sub-basin
+
+
+def test_physically_based_is_read_from_the_process_basis(k):
+    assert k.facts["GR4Jmodel"]["hasProcessBasis"] == ["ConceptualBasis"]
+    assert k.facts["ShallowWaterEquations2D"]["hasComputationalCost"] == ["HighCost"]
+    found = workflows(challenge="Flood", scenario="FutureScenario", drivers=["ClimateChangeFactor"],
+                      available_variables=["Precipitation"])
+    details = [rule(c, "Req_PhysicallyBased")["detail"] for c in found if rule(c, "Req_PhysicallyBased")]
+    assert details and all("physically based" in d for d in details)
+
+
+def test_coarse_open_data_on_a_tiny_catchment_is_flagged(k):
+    steps = [{"method": s["method"], "role": s["role"], "software": s["software"]}
+             for s in k.chains["RC_GR4J_Daily"]["steps"]]
+    study = studyrules.make(k, "Flood", outputs=["Hydrograph"], area_km2=5)
+    verdict = chains.evaluate(k, steps, chains.context(study=study), "Flood")
+    grid = next(r for r in verdict["study"]["rules"] if r["id"] == "Study_ForcingGrid")
+    assert grid["status"] == "fail" and "coarser than your area" in grid["detail"]
+
+
+def test_scale_sizes_come_from_the_ontology(k):
+    assert k.scale_km2["CatchmentScale"] == (10.0, 10000.0)
+    assert k.scale_km2["RegionalScale"][0] == 10000.0
+
+
+# ---- the scenario follows from the drivers; the intent is no longer needed ----------------
+
+def test_scenario_is_implied_by_a_change_driver():
+    from types import SimpleNamespace
+    from app import requirements
+
+    def urr(**kw):
+        return SimpleNamespace(**{"challenge": "Flood", "scenario": None, "drivers": [], **kw})
+    assert requirements.effective_scenario(urr(drivers=["Urbanization"])) == "WhatIfScenario"
+    assert requirements.effective_scenario(urr(drivers=["ClimateChangeFactor"])) == "FutureScenario"
+    assert requirements.effective_scenario(urr(challenge="ClimateChange")) == "FutureScenario"
+    assert requirements.effective_scenario(urr(drivers=["Rainfall"])) is None          # a forcing, not a change
+    assert requirements.effective_scenario(urr(scenario="HistoricalScenario", drivers=["Urbanization"])) == "HistoricalScenario"
+
+
+def test_urbanization_without_intent_gets_the_impact_rules():
+    """What the 'impact analysis' intent added now comes from the urbanization driver alone."""
+    found = workflows(challenge="Flood", drivers=["Urbanization"], available_variables=["Precipitation"])
+    chain = found[0]
+    assert rule(chain, "Req_DriverIsInput")["status"] == "pass"
+    assert rule(chain, "Study_ImpactPhysical") is not None
+
+
+def test_a_past_study_prefers_observed_data():
+    ids = [r["id"] for r in client.post("/requirements", json={
+        "challenge": "Drought", "scenario": "HistoricalScenario"}).json()]
+    assert "Req_ObservedData" in ids

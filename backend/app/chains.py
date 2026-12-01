@@ -17,7 +17,7 @@ Every function takes 'k', the knowledge loaded by knowledge.load().
 """
 from types import SimpleNamespace
 
-from app import knowledge, timesteps
+from app import knowledge, studyrules, timesteps
 
 RUNNABLE = "runnable"
 CHECK = "check"
@@ -37,7 +37,7 @@ def refs(k, ids) -> list[dict]:
 
 
 def context(available=(), data_step=None, output_steps=(), licence=None, modes=(),
-            software=None, obtainable=None, measured=None) -> SimpleNamespace:
+            software=None, obtainable=None, measured=None, study=None) -> SimpleNamespace:
     """What the user told us that matters for a chain.
 
     available     variables the user already has
@@ -48,11 +48,12 @@ def context(available=(), data_step=None, output_steps=(), licence=None, modes=(
     software      the software the user works in: only workflows that use it are proposed
     obtainable    variables open data can give FOR THE STUDY AREA (None = the whole catalogue)
     measured      ... and among them, those measured (to calibrate against)
+    study         the whole study (studyrules.make): its rules are applied to every workflow
     """
     return SimpleNamespace(
         available=set(available), data_step=data_step, output_steps=list(output_steps),
         licence=licence, modes=[set(m) for m in modes], software=software,
-        obtainable=obtainable, measured=measured,
+        obtainable=obtainable, measured=measured, study=study,
     )
 
 
@@ -384,8 +385,16 @@ def evaluate(k, steps: list[dict], ctx: SimpleNamespace, challenge: str | None =
     if missing:
         reasons.append("No data source for: " + ", ".join(k.labels.get(v, v) for v in missing) + ".")
     if not calibration_ok:
-        reasons.append("No measured data to calibrate against ("
-                       + ", ".join(k.labels.get(v, v) for v in sorted(targets)) + ").")
+        modelled = sorted(targets & can_get(k, ctx))
+        if modelled:
+            # data exists, but only as a model output or a reanalysis: calibrating a model
+            # against another model's results is circular
+            reasons.append("Only modelled or reanalysis data exist for "
+                           + ", ".join(k.labels.get(v, v) for v in modelled)
+                           + ": calibrating against them would copy another model, not reality.")
+        else:
+            reasons.append("No measured data to calibrate against ("
+                           + ", ".join(k.labels.get(v, v) for v in sorted(targets)) + ").")
     for conflict in conflicts:
         reasons.append(
             f"{k.labels.get(conflict['from'], conflict['from'])} cannot run as finely as "
@@ -404,7 +413,7 @@ def evaluate(k, steps: list[dict], ctx: SimpleNamespace, challenge: str | None =
         if any(state(v) == "missing" for v in external[m] | set(get(k, m, "hasPhysicalParameter"))):
             problem_methods.add(m)
 
-    return {
+    verdict = {
         "status": RUNNABLE if not reasons else CHECK,
         "reasons": reasons,
         "methods": methods,
@@ -427,7 +436,17 @@ def evaluate(k, steps: list[dict], ctx: SimpleNamespace, challenge: str | None =
         "all_open": all_open,
         "all_free": all_free,
         "calibration_parameters": sum(len(get(k, m, "hasCalibrationParameter")) for m in methods),
+        "study": None,
     }
+    # 13. what the whole study asks of the workflow (goal, scenario, water entity, area...)
+    study = getattr(ctx, "study", None)
+    if study is not None:
+        judged = studyrules.judge(k, study, verdict, lambda v: input_kind(k, v))
+        verdict["study"] = judged
+        if judged["hard"]:
+            verdict["reasons"] = reasons + judged["hard"]
+            verdict["status"] = CHECK
+    return verdict
 
 
 # ----------------------------------------------------------------------------
@@ -551,6 +570,12 @@ def present(k, chain: dict, verdict: dict, ctx: SimpleNamespace) -> dict:
         "initial_conditions": verdict["initial_conditions"],
         "calibration": verdict["calibration"],
         "temporal_modes": [ref(k, m) for m in verdict["modes"]],
+        # how well the workflow fits the whole study: every rule with one line of why
+        "study_fit": None if not verdict.get("study") else {
+            "fit": verdict["study"]["fit"],
+            "rules": [{key: r[key] for key in ("id", "label", "strength", "status", "detail", "rationale", "because")}
+                      for r in verdict["study"]["rules"] if r["status"] != "unknown"],
+        },
     }
 
 
@@ -685,6 +710,41 @@ def step_match(k, verdict: dict, ctx: SimpleNamespace) -> float:
     return hits / len(methods) if methods else 0.0
 
 
+DATA_STATE_VALUE = {"have": 1.0, "open_data": 0.7, "missing": 0.0}
+
+
+def data_readiness(verdict: dict) -> float:
+    """0-1: the data in hand counts fully, open data a little less, a missing source not at all;
+    without measured data to calibrate against, the workflow loses a third."""
+    items = verdict["inputs"] + verdict["parameters"]
+    share = sum(DATA_STATE_VALUE[i["state"]] for i in items) / len(items) if items else 1.0
+    return share * (1.0 if verdict["calibration"]["ok"] else 0.67)
+
+
+def score(k, chain: dict, ctx: SimpleNamespace, most_parameters: int) -> float:
+    """Ranking score of a workflow, 0-1.
+
+    0.30 processes of the challenge covered    0.10 time step the user works at
+    0.20 data you can get (and calibrate with) 0.10 standard practice (reference workflow)
+    0.20 fit with the whole study (soft rules) 0.05 licence (open > free > paid)
+                                               0.05 few calibration parameters
+    Without a study, the fit is neutral (0.5) so the other parts decide.
+    """
+    v = chain["verdict"]
+    fit = v["study"]["fit"] if v.get("study") and v["study"]["fit"] is not None else 0.5
+    licence = 1.0 if v["all_open"] else 0.5 if v["all_free"] else 0.0
+    return round(
+        0.30 * (v["coverage"] or 0.0)
+        + 0.20 * data_readiness(v)
+        + 0.20 * fit
+        + 0.10 * step_match(k, v, ctx)
+        + 0.10 * (chain["kind"] == "reference")
+        + 0.05 * licence
+        + 0.05 * (1 - v["calibration_parameters"] / most_parameters),
+        3,
+    )
+
+
 def recommend(k, challenge: str, outputs: list[str], ctx: SimpleNamespace,
               generated: int = 3) -> dict:
     """The chains to propose for a challenge, the best first.
@@ -752,20 +812,10 @@ def recommend(k, challenge: str, outputs: list[str], ctx: SimpleNamespace,
                      if delivers(template, c["verdict"]["produced"], c["verdict"]["methods"])]
             candidates += built
 
-    # ranking score (weights from the specification; tune later)
+    # ranking score (runnable workflows come first anyway: the score orders them)
     most = max((c["verdict"]["calibration_parameters"] for c in candidates), default=0) or 1
     for c in candidates:
-        v = c["verdict"]
-        licence = 1.0 if v["all_open"] else 0.5 if v["all_free"] else 0.0
-        c["score"] = round(
-            0.40 * (v["coverage"] or 0.0)
-            + 0.20 * (c["kind"] == "reference")
-            + 0.15 * (v["status"] == RUNNABLE)
-            + 0.10 * step_match(k, v, ctx)
-            + 0.10 * licence
-            - 0.05 * v["calibration_parameters"] / most,
-            3,
-        )
+        c["score"] = score(k, c, ctx, most)
 
     # runnable first; a generated chain never comes before a runnable reference chain
     candidates.sort(key=lambda c: (c["verdict"]["status"] != RUNNABLE, c["kind"] != "reference",

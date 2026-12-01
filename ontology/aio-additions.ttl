@@ -53,3 +53,134 @@ aio:Derivation_RunoffVolume_fromEffectiveRainfall a aio:Derivation ,
 
 ###  https://w3id.org/aio#SCS-CN
 aio:SCS-CN aio:canBeImplementedIn aio:HEC-RAS .
+
+#################################################################
+#    Phase 2 of the study rules - DRAFT FOR EXPERT VALIDATION
+#    How a method represents a process, what it costs to run, the size of area each
+#    application scale stands for, and the sea as the boundary of an estuary.
+#################################################################
+
+###  https://w3id.org/aio#ProcessBasis
+aio:ProcessBasis a owl:Class ;
+    rdfs:label "process basis"@en ;
+    skos:definition "How a method represents a process: from observed relations (empirical), with storages and fluxes standing for the physics (conceptual), or from conservation laws with measurable parameters (physically based)."@en .
+
+aio:EmpiricalBasis a aio:ProcessBasis , owl:NamedIndividual ;
+    rdfs:label "empirical"@en ;
+    skos:definition "A relation fitted to observations (curve number, crop coefficients, degree-day...). Valid where it was established."@en .
+
+aio:ConceptualBasis a aio:ProcessBasis , owl:NamedIndividual ;
+    rdfs:label "conceptual"@en ;
+    skos:definition "Reservoirs and fluxes standing for the processes; parameters set by calibration."@en .
+
+aio:PhysicalBasis a aio:ProcessBasis , owl:NamedIndividual ;
+    rdfs:label "physically based"@en ;
+    skos:definition "Conservation of mass, momentum or energy, with parameters that can be measured; transferable to changed conditions and ungauged sites."@en .
+
+###  https://w3id.org/aio#hasProcessBasis
+aio:hasProcessBasis a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain aio:ModelingMethod ;
+    rdfs:range aio:ProcessBasis ;
+    rdfs:label "has process basis"@en .
+
+###  https://w3id.org/aio#ComputationalCost
+aio:ComputationalCost a owl:Class ;
+    rdfs:label "computational cost"@en ;
+    skos:definition "Relative time a method takes to run on a catchment: what decides whether it can be re-run often (forecasting, optimisation, ensembles)."@en .
+
+aio:LowCost a aio:ComputationalCost , owl:NamedIndividual ;
+    rdfs:label "light"@en ;
+    skos:definition "Seconds to minutes for years of simulation."@en .
+
+aio:MediumCost a aio:ComputationalCost , owl:NamedIndividual ;
+    rdfs:label "moderate"@en ;
+    skos:definition "Minutes to an hour: one-dimensional hydrodynamics, distributed water balance."@en .
+
+aio:HighCost a aio:ComputationalCost , owl:NamedIndividual ;
+    rdfs:label "heavy"@en ;
+    skos:definition "Hours or more: two- and three-dimensional solvers on fine meshes."@en .
+
+###  https://w3id.org/aio#hasComputationalCost
+aio:hasComputationalCost a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain aio:ModelingMethod ;
+    rdfs:range aio:ComputationalCost ;
+    rdfs:label "has computational cost"@en .
+
+###  https://w3id.org/aio#minAreaKm2
+aio:minAreaKm2 a owl:DatatypeProperty ;
+    rdfs:domain aio:ApplicationScale ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "smallest area (km²)"@en .
+
+###  https://w3id.org/aio#maxAreaKm2
+aio:maxAreaKm2 a owl:DatatypeProperty ;
+    rdfs:domain aio:ApplicationScale ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "largest area (km²)"@en .
+
+aio:PlotScale aio:minAreaKm2 0.0 ; aio:maxAreaKm2 0.01 .
+aio:HillslopeScale aio:minAreaKm2 0.01 ; aio:maxAreaKm2 10.0 .
+aio:CatchmentScale aio:minAreaKm2 10.0 ; aio:maxAreaKm2 10000.0 .
+aio:RegionalScale aio:minAreaKm2 10000.0 ; aio:maxAreaKm2 1000000.0 .
+
+###  https://w3id.org/aio#SeaLevel
+aio:SeaLevel a aio:HydraulicVariable ,
+        aio:StateVariable ,
+        owl:NamedIndividual ;
+    rdfs:label "sea level"@en ;
+    skos:altLabel "tide level"@en ;
+    skos:definition "Water level at sea (tide and surge): the downstream boundary of an estuary or a coastal reach."@en ;
+    skos:note "Draft for expert validation."@en .
+
+aio:Saint-VenantEquations1D aio:acceptsOptionalInput aio:SeaLevel .
+aio:ShallowWaterEquations2D aio:acceptsOptionalInput aio:SeaLevel .
+aio:Navier-StokesSimplified aio:acceptsOptionalInput aio:SeaLevel .
+
+aio:AdvectionDispersionEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:MediumCost .
+aio:BoussinesqEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:MediumCost .
+aio:ChannelElements1D aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Clark-UH aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ConceptualGroundwaterReservoir aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ConceptualRoutingReservoir aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ConductionAdvectionThermalEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:ConstantBF aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:DarcyEquation3D aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:DiffusiveWave2D aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:EmpiricalCropCoefficients aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:EnergyEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:EngelundHansen aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ExnerEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:MediumCost .
+aio:FiniteDifferenceGroundwaterFlow aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:FiniteVolumeSedimentTransport aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:GR-likeConceptualETreduction aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:GR4Jmodel aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:GashAnalyticalModel aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Green-Ampt aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:HargeavesMethod aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:HortonInfiltrationModel aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:KinematicWave aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:KristenJensen aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:LayeredSoilWaterBudget aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:LinearReservoir aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ManningsEquation aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:MeyerPeterMuller aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:ModClark aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:MoistureContentThresholds aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Muskingum-Cunge aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Navier-StokesSimplified aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:NonLinearReservoir aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Penman-Monteih aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:PhilipsEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:PollutantBuildupWashoff aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Priestly-TaylorEstimates aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:RichardsEquation aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:RootzoneStress aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:RutterModel aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:SCS-CN aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:SCS-UH aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Saint-VenantEquations1D aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:MediumCost .
+aio:ShallowWaterEquations2D aio:hasProcessBasis aio:PhysicalBasis ; aio:hasComputationalCost aio:HighCost .
+aio:SoilMoistureAccounting aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:TemperatureIndexMethod aio:hasProcessBasis aio:EmpiricalBasis ; aio:hasComputationalCost aio:LowCost .
+aio:Two-zoneGroundwaterModel aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:LowCost .
+aio:VIC-RunoffGeneration aio:hasProcessBasis aio:ConceptualBasis ; aio:hasComputationalCost aio:MediumCost .

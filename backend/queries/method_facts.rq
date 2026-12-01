@@ -25,6 +25,9 @@ WHERE {
     aio:isAlternativeTo
     aio:canBeImplementedIn
     aiowf:hasInseparableRoles
+    aio:hasApplicationScale
+    aio:hasProcessBasis
+    aio:hasComputationalCost
   }
   ?method a aio:ModelingMethod .
   ?method ?prop ?value .

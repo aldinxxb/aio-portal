@@ -19,6 +19,7 @@ class URR(BaseModel):
     drivers: list[str] = Field(default_factory=list)               # e.g. Rainfall
     outputs: list[str] = Field(default_factory=list)               # e.g. Hydrograph
     data_time_step: str | None = None                              # time step of the user's data
+    area_km2: float | None = Field(default=None, ge=0)             # size of the study area, if known
 
 
 def validate(urr: URR) -> dict:
@@ -70,6 +71,7 @@ def validate(urr: URR) -> dict:
             "scales": urr.scales,
             "time_steps": urr.time_steps,
             "data_time_step": urr.data_time_step,
+            "area_km2": urr.area_km2,
             **problem.echo(urr),
         },
     }

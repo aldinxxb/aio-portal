@@ -150,6 +150,10 @@ def build() -> SimpleNamespace:
     k.primary_outputs = ontology.pairs("hasPrimaryOutput")
     k.driver_variables = ontology.pairs("isCharacterizedBy")
     k.default_driver = ontology.pairs("hasDefaultDriver")
+    k.entity_processes = ontology.pairs("participatesIn")   # {water entity: {process}}
+    # area each application scale stands for, km²: {scale: (smallest, largest)}
+    low, high = ontology.pairs("minAreaKm2"), ontology.pairs("maxAreaKm2")
+    k.scale_km2 = {s: (float(next(iter(low[s]))), float(next(iter(high[s])))) for s in low if s in high}
     k.questions = ontology.plain_questions()               # {output: the question it answers}
     k.definitions = {                                      # outputs and their forms, in one sentence
         item: first(values, "definition")
@@ -201,7 +205,19 @@ def build() -> SimpleNamespace:
                  # way of obtaining data that needs more information (a rating curve...)
                  "model": is_true(values, "validForModelResults")})
     # the page of each dataset, to point the user to it
-    k.dataset_urls = {d["id"]: d["url"] for d in ontology.list_datasets()}
+    datasets = ontology.list_datasets()
+    k.dataset_urls = {d["id"]: d["url"] for d in datasets}
+    # what the data rules look at: kind of record, still updated, provenance of each variable
+    k.datasets = {}
+    for d in datasets:
+        k.datasets[d["id"]] = {"nature": d["nature"], "ongoing": d["ongoing"], "start": d["start"],
+                               "end": d["end"], "provenance": {},
+                               # finest grid of each variable, km (gridded data only)
+                               "grid_km": {v["id"]: min(v["grid_km"]) for v in d["variables"] if v.get("grid_km")}}
+    for variable, sources in k.data.items():
+        for source in sources:
+            if source["dataset"] in k.datasets and source["provenance"]:
+                k.datasets[source["dataset"]]["provenance"].setdefault(variable, set()).add(source["provenance"])
     k.derived_from = {}                                    # {variable: the inputs it is derived from}
     k.obtainable = set(k.data)
     changed = True

@@ -112,7 +112,7 @@ def list_datasets() -> list[dict]:
                 "id": dataset_id, "label": None, "publishers": [], "coverage": [], "url": None,
                 "variables": [],
                 # temporal facts of the dataset
-                "start": None, "end": None, "ongoing": None, "temporal_nature": None,
+                "start": None, "end": None, "ongoing": None, "temporal_nature": None, "nature": None,
             },
         )
         entry["label"] = entry["label"] or row.get("datasetLabel")
@@ -120,6 +120,8 @@ def list_datasets() -> list[dict]:
         entry["start"] = entry["start"] or row.get("start")
         entry["end"] = entry["end"] or row.get("end")
         entry["temporal_nature"] = entry["temporal_nature"] or row.get("natureLabel")
+        if "nature" in row and not entry["nature"]:
+            entry["nature"] = local_name(row["nature"])     # e.g. TimeSeriesRecord (rules use the id)
         if "ongoing" in row:
             entry["ongoing"] = row["ongoing"] == "true"
         # the same dataset appears once per variable / publisher / area: keep each once
@@ -134,6 +136,7 @@ def list_datasets() -> list[dict]:
                     if key == "variables":
                         item["time_steps"] = []     # e.g. ["1 hour"]
                         item["grids"] = []          # e.g. ["0.25°"] or ["1 km"]
+                        item["grid_km"] = []        # the same as numbers, for the rules
                     entry[key].append(item)
         # resolution of this row's variable (one variable can come at several resolutions)
         variable = next(v for v in entry["variables"] if v["id"] == local_name(row["variable"]))
@@ -143,7 +146,20 @@ def list_datasets() -> list[dict]:
         ):
             if text and text not in target:
                 target.append(text)
+        size = grid_km(row.get("gridMeters"), row.get("gridDegrees"))
+        if size is not None and size not in variable["grid_km"]:
+            variable["grid_km"].append(size)
     return list(datasets.values())
+
+
+def grid_km(meters: str | None, degrees: str | None) -> float | None:
+    """Side of a grid cell in km. A degree is about 111 km north-south and 79 km east-west
+    in France (45° N): 94 km is the side of a square cell of the same area."""
+    if meters:
+        return float(meters) / 1000
+    if degrees:
+        return float(degrees) * 94
+    return None
 
 
 DURATION = re.compile(r"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$")

@@ -1,7 +1,7 @@
 from collections import Counter
 from types import SimpleNamespace
 
-from app import chains, knowledge, ontology, requirements, rules, timesteps
+from app import chains, knowledge, ontology, requirements, rules, studyrules, timesteps
 from app.config import WEIGHTS
 
 DIRECT = "directly_applicable"
@@ -349,13 +349,13 @@ def chains_for(validated: dict, licence: str | None = None, software: str | None
     """Recommended workflows (chains of methods) for a validated URR."""
     urr = validated["urr"]
     k = knowledge.load()
-    modes = []
-    if has_problem(urr):
-        # hard requirements on the temporal mode (forecasting -> continuous) also bind chains
-        for req in requirements.collect(problem_of(urr)):
-            if (req["kind"] == "method" and req["strength"] == "hard"
-                    and req["on_property"] == "hasTemporalMode"):
-                modes.append(set(req["allowed_values"]))
+    # the whole study: its rules (goal, intent, scenario, water entity, drivers, area size,
+    # data) are applied to every workflow; hard temporal modes (forecasting -> continuous)
+    # are reported by the workflow check itself
+    p = problem_of(urr)
+    study = studyrules.make(k, p.challenge, p.objective, p.intent, p.scenario, p.entity, p.drivers,
+                            p.outputs, p.available_variables, area_km2=urr.get("area_km2"))
+    modes = studyrules.hard_modes(study)
     ctx = chains.context(
         available=urr["available_variables"],
         data_step=urr.get("data_time_step"),
@@ -363,6 +363,7 @@ def chains_for(validated: dict, licence: str | None = None, software: str | None
         licence=licence,
         modes=modes,
         software=software,
+        study=study,
     )
     return chains.recommend(k, urr["challenge"], list(urr.get("outputs", [])), ctx)
 

@@ -438,6 +438,18 @@ export type Chain = {
   initial_conditions: Ref[];
   calibration: { needed: boolean; ok: boolean; against: Ref[] };
   temporal_modes: Ref[];
+  // how well it fits the whole study (goal, scenario, water body, area, data): each rule with its why
+  study_fit?: { fit: number | null; rules: StudyRule[] } | null;
+};
+
+export type StudyRule = {
+  id: string;
+  label: string | null;
+  strength: "hard" | "soft" | "none";
+  status: "pass" | "fail";
+  detail: string;
+  rationale: string | null;
+  because: string[];
 };
 
 export type ChainRecommendation = {

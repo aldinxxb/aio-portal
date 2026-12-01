@@ -22,7 +22,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app import chains, config, knowledge, requirements, timesteps
+from app import chains, config, knowledge, requirements, studyrules, timesteps
 from app.chains import get, ref, refs
 
 BLOCKING, WARNING, INFO = "blocking", "warning", "info"
@@ -484,6 +484,17 @@ def diagnose(k, req: SetupRequest, reqs: list[dict] | None = None, warnings: lis
             issue("RULE_FAILED", BLOCKING if hard else WARNING, requirement["id"],
                   requirement["rationale"] or requirement["label"] or requirement["id"], detail,
                   "high" if hard else "medium")
+    # the rules the whole study implies (water entity, long-period outputs, drivers...)
+    study = studyrules.make(k, context.challenge, context.objective, context.intent, context.scenario,
+                            context.entity, [context.driver] if context.driver else [], outputs, set(in_hand))
+    for result in studyrules.judge_setup(k, study, verdict):
+        if result["status"] == "unknown":
+            continue
+        rule_results.append(result)
+        if result["status"] == "fail":
+            hard = result["strength"] == "hard"
+            issue("RULE_FAILED", BLOCKING if hard else WARNING, result["requirement"],
+                  result["rationale"] or result["label"], result["detail"], "high" if hard else "medium")
     fine_step_wanted = any(r["id"] == "Req_FineTimeStep" for r in reqs) \
         or context.objective == "ThresholdDetection" or context.intent == "Detection" \
         or "PeakFlow" in outputs

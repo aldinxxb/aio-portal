@@ -158,7 +158,8 @@ aio:ClimateChangeFactor aioreq:impliesRequirement aioreq:Req_ProjectionData .
 aio:Comparison aioreq:impliesRequirement aioreq:Req_SideBySide .
 
 ###  https://w3id.org/aio#CurrentScenario
-aio:CurrentScenario aioreq:impliesRequirement aioreq:Req_OngoingData .
+aio:CurrentScenario aioreq:impliesRequirement aioreq:Req_ObservedData ,
+        aioreq:Req_OngoingData .
 
 ###  https://w3id.org/aio#Detection
 aio:Detection aioreq:impliesRequirement aioreq:Req_FineTimeStep ,
@@ -191,7 +192,8 @@ aio:FutureScenario aioreq:impliesRequirement aioreq:Req_DriverIsInput ,
 aio:GroundwaterLevelSeries aioreq:impliesRequirement aioreq:Req_ProducesExpectedOutput .
 
 ###  https://w3id.org/aio#HistoricalScenario
-aio:HistoricalScenario aioreq:impliesRequirement aioreq:Req_TimeSeriesData .
+aio:HistoricalScenario aioreq:impliesRequirement aioreq:Req_ObservedData ,
+        aioreq:Req_TimeSeriesData .
 
 ###  https://w3id.org/aio#Hydrograph
 aio:Hydrograph aioreq:impliesRequirement aioreq:Req_ProducesExpectedOutput .
@@ -354,7 +356,7 @@ aioreq:Req_ObservedData a aioreq:DataRequirement ,
         aio:Reanalysis ;
     aioreq:hasStrength aioreq:Soft ;
     aioreq:onProperty aio:hasProvenance ;
-    aioreq:rationale "An assessment of the present state is more credible with observed or reanalysis data."@en ;
+    aioreq:rationale "An assessment of past or present conditions is more credible with observed or reanalysis data than with model output."@en ;
     aioreq:requirementWeight "0.10"^^xsd:decimal ;
     rdfs:label "observed or reanalysis data preferred"@en .
 

@@ -42,7 +42,8 @@ export const CHALLENGE_STEPS: Step[] = [
     id: "driver",
     title: "Drivers",
     refine: true,
-    question: "Which drivers do you want to study? (optional)",
+    // a change (climate, land use, demand, works, regulation) also sets the scenario: future or what-if
+    question: "Which drivers do you want to study? A change such as climate, land use or new works makes it a future or what-if study. (optional)",
     multiple: true,
     field: "drivers",
     countOf: LEFT,

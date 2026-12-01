@@ -7,7 +7,7 @@ client = TestClient(app)
 
 def test_variables_list():
     data = client.get("/variables").json()
-    assert len(data) == 104
+    assert len(data) == 105   # + sea level (estuary boundary, 0.9.x draft)
     assert "RainfallIntensity" in {v["id"] for v in data}
 
 

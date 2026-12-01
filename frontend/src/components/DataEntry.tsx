@@ -185,7 +185,17 @@ function VariablePicker({ variables, taken, value, onPick }: {
 export type DataState = {
   page?: number; layer?: LayerId; area?: string; sheds?: string[]; entity?: string | null;
   data?: DataItem[]; challenge?: string | null; objective?: string | null; outputs?: string[]; level?: Readiness | null;
+  scenario?: string | null;
 };
+
+// The period the study looks at. Asked here only: with a study area, it decides which datasets
+// fit (a series still updated, a long past record, climate projections...).
+const PERIODS: { id: string; label: string; title: string }[] = [
+  { id: "HistoricalScenario", label: "a past period", title: "Past series covering the period; observed or reanalysis data preferred" },
+  { id: "CurrentScenario", label: "current conditions", title: "Data still being updated; observed or reanalysis data preferred" },
+  { id: "FutureScenario", label: "the future climate", title: "Climate projections (e.g. DRIAS) and long continuous runs" },
+  { id: "WhatIfScenario", label: "a what-if change", title: "The change (land use, works, demand) must be a model input" },
+];
 
 type Props = {
   // open a workflow's diagnosis, with the study described here
@@ -208,6 +218,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
   const [shedError, setShedError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>(initial?.sheds ?? []);   // watersheds chosen inside the region
   const [entity, setEntity] = useState<string | null>(initial?.entity ?? null);
+  const [scenario, setScenario] = useState<string | null>(initial?.scenario ?? null);
   const [entities, setEntities] = useState<Ref[]>([]);
   // ---- page 2: data ----
   const [variables, setVariables] = useState<DeclarableVariable[]>([]);
@@ -282,13 +293,13 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
   }, [region, sheds, picked]);
 
   // everything is re-assessed whenever an answer changes (a little after, to group changes)
-  const bodyKey = JSON.stringify({ area, entity, data, challenge, objective, outputs });
+  const bodyKey = JSON.stringify({ area, entity, data, challenge, objective, outputs, scenario });
   useEffect(() => {
     if (!area) return;
     const mine = ++latest.current;
     const timer = setTimeout(() => {
       setBusy(true);
-      assess({ area, entity, data, challenge, objective, outputs })
+      assess({ area, entity, data, challenge, objective, outputs, scenario })
         .then((found) => { if (mine === latest.current) { setResult(found); setError(null); } })
         .catch((e) => { if (mine === latest.current) setError(String(e)); })
         .finally(() => { if (mine === latest.current) setBusy(false); });
@@ -297,12 +308,12 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bodyKey]);
 
-  const stateKey = JSON.stringify([page, region?.layer, region?.feature.properties.id, picked, entity, data, challenge, objective, outputs, level]);
+  const stateKey = JSON.stringify([page, region?.layer, region?.feature.properties.id, picked, entity, data, challenge, objective, outputs, level, scenario]);
   useEffect(() => {
     if (!onState || pendingArea.current) return;
     const state: DataState = {
       page, layer: region?.layer ?? layerId, area: region?.feature.properties.id, sheds: picked, entity,
-      data, challenge, objective, outputs, level,
+      data, challenge, objective, outputs, level, scenario,
     };
     const summary = region
       ? `${area?.name ?? region.feature.properties.name} · ${data.length} data${challenge ? " · goal chosen" : ""}`
@@ -714,6 +725,14 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
                             title="The kind of water body you study: outputs that fit it are marked">
                       <option value="">any water body</option>
                       {entities.map((e) => <option key={e.id} value={e.id}>{name(e)}</option>)}
+                    </select>
+                  </label>
+                  <label className="inline-field">
+                    <span>studying</span>
+                    <select className="select" value={scenario ?? ""} onChange={(e) => setScenario(e.target.value || null)}
+                            title={PERIODS.find((p) => p.id === scenario)?.title ?? "The period your study looks at: it decides which data fit"}>
+                      <option value="">any period</option>
+                      {PERIODS.map((p) => <option key={p.id} value={p.id} title={p.title}>{p.label}</option>)}
                     </select>
                   </label>
                 </div>

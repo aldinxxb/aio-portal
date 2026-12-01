@@ -144,6 +144,10 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
   const count = (state: DataState) => chain.inputs.filter((i) => i.state === state).length;
   const total = chain.inputs.length;
   const reachable = count("have") + count("open_data");
+  const fit = chain.study_fit?.fit ?? null;
+  // unmet first (hard, then soft), then what it meets
+  const fitRules = [...(chain.study_fit?.rules ?? [])].sort((a, b) =>
+    (a.status === "pass" ? 2 : a.strength === "hard" ? 0 : 1) - (b.status === "pass" ? 2 : b.strength === "hard" ? 0 : 1));
 
   return (
     <details className={`chain wf ${runnable ? "is-direct" : "is-complement"}${best ? " is-best" : ""}`} open={open}>
@@ -185,6 +189,13 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
               <span className="wf-meter-value">{Math.round(chain.coverage * 100)}%</span>
             </span>
           )}
+          {fit != null && (
+            <span className="wf-meter" title="How well it fits your goal, scenario, water body and area (the preferences below)">
+              <span className="wf-meter-label">fit</span>
+              <span className="wf-bar study"><i style={{ width: `${Math.round(fit * 100)}%` }} /></span>
+              <span className="wf-meter-value">{Math.round(fit * 100)}%</span>
+            </span>
+          )}
           <span className="wf-meter" title="Required data you have or can get as open data">
             <span className="wf-meter-label">data</span>
             <span className="wf-bar data"><i style={{ width: `${total ? Math.round((reachable / total) * 100) : 100}%` }} /></span>
@@ -198,6 +209,21 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
           <div className="wf-notes">
             {chain.note && <p className="result-note">{chain.note}</p>}
             {chain.reasons.map((reason) => <p key={reason} className="error">{reason}</p>)}
+          </div>
+        )}
+
+        {fitRules.length > 0 && (
+          <div className="wf-fit">
+            <h4 className="wf-sub">How it fits your study <span className="muted">· hover a line for the reason</span></h4>
+            <ul className="wf-fit-list">
+              {fitRules.map((r) => (
+                <li key={r.id} className={r.status} title={r.rationale ?? undefined}>
+                  <span className="wf-fit-mark" aria-label={r.status === "pass" ? "met" : "not met"}>{r.status === "pass" ? "✓" : r.strength === "hard" ? "✗" : "△"}</span>
+                  <span className="wf-fit-label">{r.label ?? r.id}</span>
+                  <span className="muted"> · {r.detail}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
