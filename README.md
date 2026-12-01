@@ -45,9 +45,24 @@ With Docker:
 docker compose up --build
 ```
 
-- portal: http://localhost:8080
+- portal: http://localhost:8080 (it reaches the API through its own server, at `/api`)
 - API: http://localhost:8000 (OpenAPI docs at `/docs`)
 - GraphDB: http://localhost:7200 (repository `aio`, loaded with the ontology modules on start)
+
+The API and GraphDB answer on this PC only; the portal is open to the network.
+
+### Sharing it in a workshop
+
+Colleagues on the same network open `http://<your-PC-address>:8080` in their browser, with
+nothing to install. On Windows:
+
+1. Find the address: `ipconfig` (IPv4 address of the Wi-Fi or Ethernet adapter, e.g. 192.168.1.71).
+2. Allow the portal through the firewall once (PowerShell as administrator):
+   `New-NetFirewallRule -DisplayName "AIO portal workshop" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow`
+   and remove it afterwards with `Remove-NetFirewallRule -DisplayName "AIO portal workshop"`.
+3. Keep the PC awake and plugged in. Open each map layer once beforehand so the outlines are cached.
+
+Some institutional networks block traffic between PCs: try it from a colleague's PC before the day.
 
 For development, run GraphDB with Docker, then:
 
@@ -59,7 +74,7 @@ cd frontend && npm install && npm run dev
 
 Backend tests: `cd backend && .venv/Scripts/python -m pytest -q`.
 
-Geographic layers (Sandre river basins, IGN regions and departments, BD Topage watersheds) are fetched on first use and cached in `backend/cache/`.
+Geographic layers (Sandre river basins, IGN regions and departments, BD Topage watersheds) are fetched on first use and cached in `backend/cache/` (with Docker: the `geo-cache` volume, kept across rebuilds).
 
 ## Licence
 

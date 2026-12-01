@@ -2,7 +2,7 @@ services:
   graphdb:
     image: ontotext/graphdb:10.8.0
     ports:
-      - "7200:7200"
+      - "127.0.0.1:7200:7200"   # the database: this PC only (others could edit it)
     volumes:
       - graphdb-data:/opt/graphdb/home
 
@@ -40,10 +40,12 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # the API: this PC only; other PCs reach it through :8080/api
     environment:
       GRAPHDB_URL: http://graphdb:7200
       CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    volumes:
+      - geo-cache:/srv/cache   # map outlines fetched once from Sandre / IGN, kept across rebuilds
     depends_on:
       graphdb-init:
         condition: service_completed_successfully
@@ -51,9 +53,10 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "8080:80"
+      - "8080:80"               # the portal, open to the network (workshops: http://<this-pc>:8080)
     depends_on:
       - backend
 
 volumes:
   graphdb-data:
+  geo-cache:
