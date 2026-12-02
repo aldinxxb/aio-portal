@@ -1436,3 +1436,34 @@ _:node98 rdf:first aiowf:TwoWayCoupling ;
 
 _:node99 a owl:AllDifferent ;
     owl:distinctMembers _:node100 .
+
+#################################################################
+#    Workflow review (Dec 2026) - DRAFT FOR EXPERT VALIDATION
+#################################################################
+
+###  https://w3id.org/aio/workflow#Role_Updating
+aiowf:Role_Updating a aiowf:ComponentRole ,
+        owl:NamedIndividual ;
+    rdfs:label "forecast updating"@en ;
+    skos:definition "Corrects the model with the latest observations before each forecast."@en .
+
+aio:OudinPET aiowf:canFeed aio:GR4Jmodel ,
+        aio:SoilMoistureAccounting ,
+        aio:LayeredSoilWaterBudget ,
+        aio:GR-likeConceptualETreduction ;
+    aiowf:fillsRole aiowf:Role_PET .
+
+aio:LevelPoolReservoirRouting aiowf:canFeed aio:Muskingum-Cunge ,
+        aio:Saint-VenantEquations1D ;
+    aiowf:fillsRole aiowf:Role_ChannelRouting .
+
+aio:StandardStepMethod aiowf:fillsRole aiowf:Role_Hydraulics .
+
+aio:ForecastUpdating aiowf:fillsRole aiowf:Role_Updating .
+
+aio:GR4Jmodel aiowf:canFeed aio:ShallowWaterEquations2D ,
+        aio:ForecastUpdating ,
+        aio:LevelPoolReservoirRouting .
+aio:LinearReservoir aiowf:canFeed aio:LevelPoolReservoirRouting .
+aio:Clark-UH aiowf:canFeed aio:LevelPoolReservoirRouting .
+aio:Muskingum-Cunge aiowf:canFeed aio:LevelPoolReservoirRouting .

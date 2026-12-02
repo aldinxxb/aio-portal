@@ -1011,7 +1011,7 @@ aiosw:RC_MIKESHE_MIKEFLOOD a aiosw:ReferenceChain ,
         aiosw:RC_MIKESHE_MIKEFLOOD_S4 ;
     aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
     rdfs:label "MIKE SHE + MIKE 11 + MIKE 21 (MIKE FLOOD)"@en ;
-    skos:note "Catchment runoff in MIKE SHE, river in MIKE 11, floodplain in MIKE 21, dynamically coupled through MIKE FLOOD links. Draft for expert validation."@en .
+    skos:note "Catchment runoff in MIKE SHE (Green–Ampt infiltration, available with the gravity-flow or two-layer unsaturated zone, not with Richards), river in MIKE 11, floodplain in MIKE 21, dynamically coupled through MIKE FLOOD links. Draft for expert validation."@en .
 
 ###  https://w3id.org/aio/software#RC_MIKESHE_MIKEFLOOD_S1
 aiosw:RC_MIKESHE_MIKEFLOOD_S1 a aiosw:ChainStep ,
@@ -1148,7 +1148,7 @@ aiosw:RC_SWAT_WaterQuality a aiosw:ReferenceChain ,
         aiosw:RC_SWAT_WaterQuality_S4 ;
     aiosw:instantiatesTemplate aiowf:Tpl_UrbanWaterQuality ;
     rdfs:label "SWAT catchment water quality"@en ;
-    skos:note "Nutrient and pollutant loads from the land phase of SWAT, routed in the channels. Draft for expert validation."@en .
+    skos:note "Pollutant loads from the land phase of SWAT, routed in the channels. Build-up–wash-off stands for SWAT's urban loading; nutrient cycling, MUSLE sediment yield and in-stream kinetics (QUAL2E) are not described in the ontology yet. Draft for expert validation."@en .
 
 ###  https://w3id.org/aio/software#RC_SWAT_WaterQuality_S1
 aiosw:RC_SWAT_WaterQuality_S1 a aiosw:ChainStep ,
@@ -1460,3 +1460,428 @@ aiosw:RC_GARDENIA_Karst_S4 a aiosw:ChainStep ,
     aiosw:stepSoftware aio:GARDENIA ;
     aiosw:usesMethod aio:Two-zoneGroundwaterModel ;
     rdfs:label "GARDENIA reservoirs – 4: two-zone groundwater"@en .
+
+#################################################################
+#    Workflow review (Dec 2026) - DRAFT FOR EXPERT VALIDATION
+#    (also in the tables of build_software_ttl.py)
+#################################################################
+
+###  https://w3id.org/aio/software#Module_Python_R_OudinPET
+aiosw:Module_Python_R_OudinPET a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:OudinPET ;
+    aiosw:moduleName "PET input (airGR PE_Oudin)"@en ;
+    aiosw:moduleOf aio:Python-R ;
+    aiosw:moduleResolution "whole catchment"@en ;
+    aiosw:moduleSpatialUnit "catchment"@en ;
+    aiosw:moduleTimeStep "daily"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "PET input (airGR PE_Oudin) (Python-R)"@en .
+
+###  https://w3id.org/aio/software#Module_Python_R_TemperatureIndexMethod
+aiosw:Module_Python_R_TemperatureIndexMethod a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:TemperatureIndexMethod ;
+    aiosw:moduleName "CemaNeige snow module (airGR)"@en ;
+    aiosw:moduleOf aio:Python-R ;
+    aiosw:moduleResolution "5 elevation bands"@en ;
+    aiosw:moduleSpatialUnit "elevation bands of the catchment"@en ;
+    aiosw:moduleTimeStep "daily"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "CemaNeige snow module (airGR) (Python-R)"@en .
+
+###  https://w3id.org/aio/software#Module_Python_R_Muskingum_Cunge
+aiosw:Module_Python_R_Muskingum_Cunge a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:Muskingum-Cunge ;
+    aiosw:moduleName "Routing between sub-basins (airGR semi-distributed, lag or Muskingum)"@en ;
+    aiosw:moduleOf aio:Python-R ;
+    aiosw:moduleResolution "sub-basins 10–10 000 km²"@en ;
+    aiosw:moduleSpatialUnit "river reach between sub-basins"@en ;
+    aiosw:moduleTimeStep "daily"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "Routing between sub-basins (airGR semi-distributed, lag or Muskingum) (Python-R)"@en .
+
+###  https://w3id.org/aio/software#Module_SIM2_Muskingum_Cunge
+aiosw:Module_SIM2_Muskingum_Cunge a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:Muskingum-Cunge ;
+    aiosw:moduleName "MODCOU river routing"@en ;
+    aiosw:moduleOf aio:SIM2 ;
+    aiosw:moduleResolution "1–4 km nested grid"@en ;
+    aiosw:moduleSpatialUnit "river cell"@en ;
+    aiosw:moduleTimeStep "3 h"@en ;
+    aiosw:moduleTimeStepClass aio:Hourly ;
+    rdfs:label "MODCOU river routing (SIM2)"@en .
+
+###  https://w3id.org/aio/software#Module_HEC_HMS_LevelPoolReservoirRouting
+aiosw:Module_HEC_HMS_LevelPoolReservoirRouting a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:LevelPoolReservoirRouting ;
+    aiosw:moduleName "Reservoir element (outflow structures or specified release)"@en ;
+    aiosw:moduleOf aio:HEC-HMS ;
+    aiosw:moduleResolution "one element per lake or dam"@en ;
+    aiosw:moduleSpatialUnit "reservoir"@en ;
+    aiosw:moduleTimeStep "5 min – 1 day"@en ;
+    aiosw:moduleTimeStepClass aio:SubHourly ,
+        aio:Hourly ,
+        aio:Daily ;
+    rdfs:label "Reservoir element (outflow structures or specified release) (HEC-HMS)"@en .
+
+###  https://w3id.org/aio/software#Module_HEC_RAS_StandardStepMethod
+aiosw:Module_HEC_RAS_StandardStepMethod a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:StandardStepMethod ;
+    aiosw:moduleName "Steady flow analysis"@en ;
+    aiosw:moduleOf aio:HEC-RAS ;
+    aiosw:moduleResolution "cross-sections every 50–500 m"@en ;
+    aiosw:moduleSpatialUnit "cross-sections"@en ;
+    aiosw:moduleTimeStep "steady (one discharge per profile)"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "Steady flow analysis (HEC-RAS)"@en .
+
+###  https://w3id.org/aio/software#Module_GRP_GR4Jmodel
+aiosw:Module_GRP_GR4Jmodel a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:GR4Jmodel ;
+    aiosw:moduleName "GRP production and routing stores"@en ;
+    aiosw:moduleOf aio:GRP ;
+    aiosw:moduleResolution "catchments 10–10 000 km²"@en ;
+    aiosw:moduleSpatialUnit "catchment (lumped)"@en ;
+    aiosw:moduleTimeStep "hourly"@en ;
+    aiosw:moduleTimeStepClass aio:Hourly ;
+    rdfs:label "GRP production and routing stores (GRP)"@en .
+
+###  https://w3id.org/aio/software#Module_GRP_ForecastUpdating
+aiosw:Module_GRP_ForecastUpdating a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:ForecastUpdating ;
+    aiosw:moduleName "Updating with the last observed discharge"@en ;
+    aiosw:moduleOf aio:GRP ;
+    aiosw:moduleResolution "one gauged outlet"@en ;
+    aiosw:moduleSpatialUnit "catchment outlet"@en ;
+    aiosw:moduleTimeStep "hourly"@en ;
+    aiosw:moduleTimeStepClass aio:Hourly ;
+    rdfs:label "Updating with the last observed discharge (GRP)"@en .
+
+###  https://w3id.org/aio/software#Module_GRP_OudinPET
+aiosw:Module_GRP_OudinPET a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:OudinPET ;
+    aiosw:moduleName "PET input (Oudin)"@en ;
+    aiosw:moduleOf aio:GRP ;
+    aiosw:moduleResolution "whole catchment"@en ;
+    aiosw:moduleSpatialUnit "catchment"@en ;
+    aiosw:moduleTimeStep "daily, disaggregated hourly"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "PET input (Oudin) (GRP)"@en .
+
+###  https://w3id.org/aio/software#RC_GR4J_CemaNeige
+aiosw:RC_GR4J_CemaNeige a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:Python-R ;
+    aiosw:coversProcess aio:Infiltration ,
+        aio:Baseflow ,
+        aio:Evapotranspiration ,
+        aio:Runoff ,
+        aio:Snowmelt ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_GR4J_CemaNeige_S1 ,
+        aiosw:RC_GR4J_CemaNeige_S2 ,
+        aiosw:RC_GR4J_CemaNeige_S3 ,
+        aiosw:RC_GR4J_CemaNeige_S4 ,
+        aiosw:RC_GR4J_CemaNeige_S5 ,
+        aiosw:RC_GR4J_CemaNeige_S6 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_ContinuousWaterBalance ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python)"@en ;
+    skos:note "Light continuous model for snow-influenced catchments (Alps, Pyrenees): CemaNeige degree-day snow on elevation bands feeding GR4J; airGR in R. Draft for expert validation."@en .
+
+aiosw:RC_GR4J_CemaNeige_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:OudinPET ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 1: OudinPET"@en .
+
+aiosw:RC_GR4J_CemaNeige_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Snow ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:TemperatureIndexMethod ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 2: TemperatureIndexMethod"@en .
+
+aiosw:RC_GR4J_CemaNeige_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 3: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_CemaNeige_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 4: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_CemaNeige_S5 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "5"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 5: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_CemaNeige_S6 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "6"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Baseflow ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J + CemaNeige (snow, R/Python) – 6: GR4Jmodel"@en .
+
+###  https://w3id.org/aio/software#RC_GR4J_SemiDistributed
+aiosw:RC_GR4J_SemiDistributed a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:Python-R ;
+    aiosw:coversProcess aio:Infiltration ,
+        aio:Baseflow ,
+        aio:ChannelFlow ,
+        aio:Evapotranspiration ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_GR4J_SemiDistributed_S1 ,
+        aiosw:RC_GR4J_SemiDistributed_S2 ,
+        aiosw:RC_GR4J_SemiDistributed_S3 ,
+        aiosw:RC_GR4J_SemiDistributed_S4 ,
+        aiosw:RC_GR4J_SemiDistributed_S5 ,
+        aiosw:RC_GR4J_SemiDistributed_S6 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_ContinuousWaterBalance ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python)"@en ;
+    skos:note "GR4J on each sub-basin, flows routed down the river network (airGR semi-distributed): keeps the light GR structure on a large basin and gives flows at inner gauges. Draft for expert validation."@en .
+
+aiosw:RC_GR4J_SemiDistributed_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:OudinPET ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 1: OudinPET"@en .
+
+aiosw:RC_GR4J_SemiDistributed_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 2: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_SemiDistributed_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 3: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_SemiDistributed_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 4: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_SemiDistributed_S5 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "5"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Baseflow ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 5: GR4Jmodel"@en .
+
+aiosw:RC_GR4J_SemiDistributed_S6 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "6"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ChannelRouting ;
+    aiosw:stepSoftware aio:Python-R ;
+    aiosw:usesMethod aio:Muskingum-Cunge ;
+    rdfs:label "GR4J semi-distributed (sub-basins + routing, R/Python) – 6: Muskingum-Cunge"@en .
+
+###  https://w3id.org/aio/software#RC_GRP_Forecast
+aiosw:RC_GRP_Forecast a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:GRP ;
+    aiosw:coversProcess aio:Infiltration ,
+        aio:Baseflow ,
+        aio:Evapotranspiration ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_GRP_Forecast_S1 ,
+        aiosw:RC_GRP_Forecast_S2 ,
+        aiosw:RC_GRP_Forecast_S3 ,
+        aiosw:RC_GRP_Forecast_S4 ,
+        aiosw:RC_GRP_Forecast_S5 ,
+        aiosw:RC_GRP_Forecast_S6 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_EventFloodHydrograph ;
+    rdfs:label "GRP flood forecasting with updating"@en ;
+    skos:note "Operational flood forecasting as in the French forecasting services (Vigicrues): a GR model run continuously at an hourly step, corrected by the last observed discharge before each forecast. Needs discharge and rainfall in real time. Draft for expert validation."@en .
+
+aiosw:RC_GRP_Forecast_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:OudinPET ;
+    rdfs:label "GRP flood forecasting with updating – 1: OudinPET"@en .
+
+aiosw:RC_GRP_Forecast_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GRP flood forecasting with updating – 2: GR4Jmodel"@en .
+
+aiosw:RC_GRP_Forecast_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GRP flood forecasting with updating – 3: GR4Jmodel"@en .
+
+aiosw:RC_GRP_Forecast_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GRP flood forecasting with updating – 4: GR4Jmodel"@en .
+
+aiosw:RC_GRP_Forecast_S5 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "5"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Baseflow ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:GR4Jmodel ;
+    rdfs:label "GRP flood forecasting with updating – 5: GR4Jmodel"@en .
+
+aiosw:RC_GRP_Forecast_S6 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "6"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Updating ;
+    aiosw:stepSoftware aio:GRP ;
+    aiosw:usesMethod aio:ForecastUpdating ;
+    rdfs:label "GRP flood forecasting with updating – 6: ForecastUpdating"@en .
+
+###  https://w3id.org/aio/software#RC_TELEMAC2D_Estuary
+aiosw:RC_TELEMAC2D_Estuary a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:TELEMAC-2D ;
+    aiosw:coversProcess aio:ChannelFlow ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_TELEMAC2D_Estuary_S1 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
+    rdfs:label "River flow + tide → TELEMAC-2D estuary flooding"@en ;
+    skos:note "Estuary or coastal river: the river flow at the upstream boundary (hourly, from the nearest gauge or an hourly hydrological model) and the sea level (tide and surge) at the downstream boundary of a 2D TELEMAC model. Floods from the sea, from the river, and their combination. Draft for expert validation."@en .
+
+aiosw:RC_TELEMAC2D_Estuary_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Hydraulics ;
+    aiosw:stepSoftware aio:TELEMAC-2D ;
+    aiosw:usesMethod aio:ShallowWaterEquations2D ;
+    rdfs:label "River flow + tide → TELEMAC-2D estuary flooding – 1: 2D shallow water equations"@en .
+
+###  https://w3id.org/aio/software#RC_HMS_Reservoir
+aiosw:RC_HMS_Reservoir a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:HEC-HMS ;
+    aiosw:coversProcess aio:Baseflow ,
+        aio:ChannelFlow ,
+        aio:Evapotranspiration ,
+        aio:Infiltration ,
+        aio:Recharge ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_HMS_Reservoir_S1 ,
+        aiosw:RC_HMS_Reservoir_S2 ,
+        aiosw:RC_HMS_Reservoir_S3 ,
+        aiosw:RC_HMS_Reservoir_S4 ,
+        aiosw:RC_HMS_Reservoir_S5 ,
+        aiosw:RC_HMS_Reservoir_S6 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_ContinuousWaterBalance ;
+    rdfs:label "HEC-HMS continuous with a reservoir"@en ;
+    skos:note "Continuous HEC-HMS model with the lake or dam as a reservoir element: inflows from the sub-basins, storage from the stage–storage curve, releases and abstractions as rules. For operating rules in detail, HEC-ResSim. Draft for expert validation."@en .
+
+aiosw:RC_HMS_Reservoir_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:Penman-Monteih ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 1: Penman-Monteih"@en .
+
+aiosw:RC_HMS_Reservoir_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:SoilMoistureAccounting ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 2: SoilMoistureAccounting"@en .
+
+aiosw:RC_HMS_Reservoir_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:SoilMoistureAccounting ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 3: SoilMoistureAccounting"@en .
+
+aiosw:RC_HMS_Reservoir_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:Clark-UH ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 4: Clark-UH"@en .
+
+aiosw:RC_HMS_Reservoir_S5 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "5"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Baseflow ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:LinearReservoir ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 5: LinearReservoir"@en .
+
+aiosw:RC_HMS_Reservoir_S6 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "6"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ChannelRouting ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:LevelPoolReservoirRouting ;
+    rdfs:label "HEC-HMS continuous with a reservoir – 6: LevelPoolReservoirRouting"@en .
+
+###  https://w3id.org/aio/software#RC_RAS1D_Steady
+aiosw:RC_RAS1D_Steady a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:HEC-RAS ;
+    aiosw:coversProcess aio:ChannelFlow ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_RAS1D_Steady_S1 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
+    rdfs:label "HEC-RAS 1D steady flow (design flood levels)"@en ;
+    skos:note "Peak water levels along a river for a given discharge (e.g. the 100-year flood from a flood-frequency analysis): the usual first step of a flood-risk map, projected on the terrain model. No flood timing or floodplain storage: for those, unsteady 1D or 2D. Draft for expert validation."@en .
+
+aiosw:RC_RAS1D_Steady_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Hydraulics ;
+    aiosw:stepSoftware aio:HEC-RAS ;
+    aiosw:usesMethod aio:StandardStepMethod ;
+    rdfs:label "HEC-RAS 1D steady flow (design flood levels) – 1: StandardStepMethod"@en .

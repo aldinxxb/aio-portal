@@ -24,6 +24,8 @@ from types import SimpleNamespace
 from app import config, requirements
 
 # outputs that summarise a long period: an event model cannot give them
+# hydraulics that compute uniform or steady flow (no flood timing, no storage)
+STEADY_HYDRAULICS = {"ManningsEquation", "StandardStepMethod"}
 LONG_OUTPUTS = {"LowFlowIndicator", "WaterBalance", "RechargeMap", "GroundwaterLevelSeries",
                 "EvapotranspirationSeries", "SoilMoistureMap"}
 LAND_DRIVERS = {"LandUseChangeFactor", "Urbanization", "Impreviousness"}
@@ -281,6 +283,20 @@ def rule(rule_id: str, label: str, strength: str, weight: float, rationale: str,
             "rationale": rationale, "because": [b for b in because if b], "check": check}
 
 
+def continuous_steps(k, W, s):
+    """Every step runs continuously (a step with no recorded mode is not judged)."""
+    event_only = [m for m in W.methods if set(k.facts.get(m, {}).get("hasTemporalMode", [])) - {"SteadyState"} == {"EventBased"}]
+    if event_only:
+        return "fail", "event-based only: " + names(k, event_only)
+    if not W.modes and not any(k.facts.get(m, {}).get("hasTemporalMode") for m in W.methods):
+        return "unknown", "temporal mode not recorded"
+    return "pass", "runs continuously"
+
+
+def roles_in(W, role: str) -> list[str]:
+    return [m for m, roles in W.verdict.get("roles_of", {}).items() if role in roles]
+
+
 def any_fine(W) -> bool:
     return bool(W.typical & FINE)
 
@@ -296,9 +312,7 @@ def extra_rules(study) -> list[dict]:
         found.append(rule(
             "Study_LongPeriodContinuous", "continuous simulation for long-period outputs", "hard", 0.0,
             "Low flows, recharge or a water balance build up between events: an event model cannot give them.",
-            long_outputs,
-            lambda k, W, s: ("unknown", "temporal mode not recorded") if not W.modes else
-            ("pass", "runs continuously") if "Continuous" in W.modes else ("fail", "event-based only")))
+            long_outputs, continuous_steps))
     if "WaterBalance" in outputs:
         def closure(k, W, s):
             missing = []
@@ -409,7 +423,7 @@ def extra_rules(study) -> list[dict]:
                           "Any simulation should be compared with observations before it is trusted.",
                           ["Simulation"], validation))
     if study.objective == "Forecasting":
-        found.append(rule("Study_ForecastFast", "fast runs (no heavy step)", "soft", 0.05,
+        found.append(rule("Study_ForecastFast", "fast runs (no heavy step)", "soft", 0.15,
                           "An operational forecast is re-run every time new data arrives.",
                           ["Forecasting"], light_check))
     if study.objective == "Optimization":
@@ -435,6 +449,44 @@ def extra_rules(study) -> list[dict]:
         found.append(rule("Study_UngaugedPhysical", "physically based where nothing is measured", "soft", 0.10,
                           "Without measurements, calibrated parameters cannot be set: measurable ones can.",
                           ["Estimation"], ungauged))
+
+    if study.objective == "Forecasting":
+        found.append(rule("Study_ForecastUpdating", "updated with the latest observations", "soft", 0.20,
+                          "An operational forecast corrects the model with the last observed flow before each run:"
+                          " it removes most of the error at short lead times.",
+                          ["Forecasting"], lambda k, W, s: ("pass", "updates with " + names(k, roles_in(W, "Role_Updating")))
+                          if roles_in(W, "Role_Updating") else ("fail", "no updating step: errors of the model run unchanged into the forecast")))
+
+    # ---- event floods: the soil's wetness before the storm --------------------------
+    if study.challenge == "Flood":
+        def antecedent(k, W, s):
+            if roles_in(W, "Role_SoilWaterBudget") or not roles_in(W, "Role_ExcessRainfall"):
+                return "unknown", "the model tracks soil moisture itself"
+            sources = [v for v in ("SoilMoisture", "SoilWetnessIndex")
+                       if v in s.available or any(src["dataset"] in s.pool for src in k.data.get(v, []))]
+            if sources:
+                return "pass", "start each event from " + names(k, sources) + " (e.g. SIM soil wetness index)"
+            return "fail", "no soil moisture data: test dry, average and wet starting conditions"
+        found.append(rule("Study_AntecedentMoisture", "soil wetness at the start of each event", "soft", 0.10,
+                          "An event model's flood depends heavily on how wet the soil is before the storm"
+                          " (curve-number class, Green–Ampt deficit, Horton capacity): it must be set from data"
+                          " or tested, or a continuous model must provide it.",
+                          ["Flood"], antecedent))
+
+    # ---- hydraulics: dynamic flow for flood levels and maps ----------------------------
+    def hydraulics(k, W, s):
+        steps = roles_in(W, "Role_Hydraulics")
+        if not steps:
+            return "unknown", "no hydraulic step"
+        steady = [m for m in steps if m in STEADY_HYDRAULICS
+                  or set(k.facts.get(m, {}).get("hasTemporalMode", [])) == {"SteadyState"}]
+        if len(steady) == len(steps):
+            return "fail", names(k, steady) + ": steady flow, peak levels for one discharge only (screening or design levels)"
+        return "pass", "unsteady flow: " + names(k, [m for m in steps if m not in steady])
+    found.append(rule("Study_HydraulicsDynamic", "unsteady hydraulics", "soft", 0.05,
+                      "Unsteady 1D or 2D models give flood timing, floodplain storage and backwater;"
+                      " a steady or uniform-flow calculation gives peak levels for one discharge only.",
+                      ["workflow"], hydraulics))
 
     # ---- intent, scenario, drivers ------------------------------------------------
     if (study.intent == "ImpactAnalysis" or study.scenario == "WhatIfScenario") and study.scenario != "FutureScenario":
@@ -521,9 +573,13 @@ def extra_rules(study) -> list[dict]:
             # a distributed workflow applies its methods to each sub-basin or cell: only a step
             # that is lumped over the whole area must be made for its full size. Any step is
             # out of place on an area smaller than it is made for (a regional model on 20 km²).
-            distributed = any(r & {"SemiDistributed", "FullyDistributed"} for r in W.representations)
+            # routing between sub-basins means each lumped step is applied per sub-basin
+            distributed = any(r & {"SemiDistributed", "FullyDistributed"} for r in W.representations) \
+                and bool(roles_in(W, "Role_ChannelRouting") or W.gridded)
+            routed = bool(roles_in(W, "Role_ChannelRouting"))
             lumped = {m for m in W.methods
-                      if set(k.facts.get(m, {}).get("hasSpatialRepresentation", [])) == {"Lumped"} or not distributed}
+                      if (set(k.facts.get(m, {}).get("hasSpatialRepresentation", [])) == {"Lumped"} and not routed)
+                      or not distributed}
             small = [m for m, r in ranges.items() if a < min(lo for lo, _ in r)]
             large = [m for m, r in ranges.items() if m in lumped and a > max(hi for _, hi in r)]
             if small:
@@ -624,9 +680,17 @@ def judge(k, study, verdict: dict, input_kind) -> dict:
     # data rules: the time series the workflow is fed with, from data that meets the rule
     series = {i["id"]: i["state"] for i in verdict["inputs"] if input_kind(i["id"]) in TIME_SERIES_KINDS}
     where = "in your area" if study.area_known else "in the catalogue"
+    # what only feeds the PET step: forecasts use its climatology (interannual means)
+    pet_only = set()
+    for m in roles_in(W, "Role_PET"):
+        pet_only |= set(k.facts.get(m, {}).get("requiresMandatoryInput", []))
+    for m in W.methods:
+        if m not in roles_in(W, "Role_PET"):
+            pet_only -= set(k.facts.get(m, {}).get("requiresMandatoryInput", []))
     for req in study.data_rules:
         concerned = {v: state for v, state in series.items()
-                     if req["concerns"] is None or v in req["concerns"]}
+                     if (req["concerns"] is None or v in req["concerns"])
+                     and not (req["id"] == "Req_ForecastData" and v in pet_only)}
         from_data = [v for v, state in concerned.items() if state != "have"]
         if not from_data:
             add(req, "unknown" if not concerned else "pass",

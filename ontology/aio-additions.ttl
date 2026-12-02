@@ -202,3 +202,137 @@ aio:GARDENIA a aio:SoftwarePlatform ,
 
 aio:SoilMoistureAccounting aio:canBeImplementedIn aio:GARDENIA .
 aio:Two-zoneGroundwaterModel aio:canBeImplementedIn aio:GARDENIA .
+
+#################################################################
+#    Workflow review (Dec 2026) - DRAFT FOR EXPERT VALIDATION
+#################################################################
+
+###  https://w3id.org/aio#OudinPET
+aio:OudinPET a aio:HydrologicalMethod ,
+        aio:ModelingMethod ,
+        owl:NamedIndividual ;
+    aio:canBeImplementedIn aio:Python-R ,
+        aio:GRP ;
+    aio:hasApplicationScale aio:CatchmentScale ,
+        aio:RegionalScale ;
+    aio:hasComputationalCost aio:LowCost ;
+    aio:hasProcessBasis aio:EmpiricalBasis ;
+    aio:hasSpatialRepresentation aio:UnitLevelFormulation ;
+    aio:hasTemporalMode aio:Continuous ;
+    aio:hasTypicalTimeStep aio:Daily ;
+    aio:isAlternativeTo aio:HargeavesMethod ,
+        aio:Penman-Monteih ;
+    aio:modelsProcess aio:Evapotranspiration ;
+    aio:producesOutput aio:PotentialEvapotranspiration ;
+    aio:requiresMandatoryInput aio:AirTemperature ;
+    aio:supportsTimeStep aio:Daily ;
+    rdfs:label "Oudin formula"@en ;
+    skos:definition "Potential evapotranspiration from air temperature and extraterrestrial radiation (latitude, day of year). Designed for rainfall-runoff models; the PET the GR models are calibrated with (airGR PE_Oudin)."@en ;
+    skos:note "Draft for expert validation. Oudin et al. (2005), Journal of Hydrology 303."@en .
+
+###  https://w3id.org/aio#LevelPoolReservoirRouting
+aio:LevelPoolReservoirRouting a aio:HydraulicMethod ,
+        aio:ModelingMethod ,
+        owl:NamedIndividual ;
+    aio:acceptsOptionalInput aio:WaterAbstraction ;
+    aio:canBeImplementedIn aio:HEC-HMS ;
+    aio:hasApplicationScale aio:CatchmentScale ,
+        aio:ReachScale ,
+        aio:RegionalScale ;
+    aio:hasComputationalCost aio:LowCost ;
+    aio:hasPhysicalParameter aio:StageStorageCurve ;
+    aio:hasProcessBasis aio:PhysicalBasis ;
+    aio:hasSpatialRepresentation aio:Lumped ;
+    aio:hasTemporalMode aio:Continuous ,
+        aio:EventBased ;
+    aio:hasTypicalTimeStep aio:Hourly ,
+        aio:Daily ;
+    aio:modelsProcess aio:ChannelFlow ;
+    aio:producesOutput aio:Discharge ,
+        aio:WaterLevel ;
+    aio:requiresMandatoryInput aio:Discharge ;
+    aio:supportsTimeStep aio:SubHourly ,
+        aio:Hourly ,
+        aio:Daily ;
+    rdfs:label "level-pool reservoir routing"@en ;
+    skos:altLabel "modified Puls"@en ;
+    skos:definition "Mass balance of a lake or reservoir with a flat water surface: inflow, storage from the stage–storage curve, outflow from the outlet works or from the release rules (abstractions, turbines, spillway)."@en ;
+    skos:note "Draft for expert validation. The reservoir element of HEC-HMS; HEC-ResSim for release rules."@en .
+
+###  https://w3id.org/aio#StandardStepMethod
+aio:StandardStepMethod a aio:HydraulicMethod ,
+        aio:ModelingMethod ,
+        owl:NamedIndividual ;
+    aio:canBeImplementedIn aio:HEC-RAS ,
+        aio:MIKE11 ;
+    aio:hasApplicationScale aio:ReachScale ;
+    aio:hasComputationalCost aio:LowCost ;
+    aio:hasDimensionality aio:Dim1D ;
+    aio:hasPhysicalParameter aio:ChannelSlope ,
+        aio:ManningRoughnessCoefficient ;
+    aio:hasProcessBasis aio:PhysicalBasis ;
+    aio:hasSpatialRepresentation aio:SemiDistributed ;
+    aio:hasTemporalMode aio:SteadyState ;
+    aio:modelsProcess aio:ChannelFlow ;
+    aio:supportsTimeStep aio:SubHourly ,
+        aio:Hourly ,
+        aio:Daily ;
+    aio:producesOutput aio:FlowVelocity ,
+        aio:WaterLevel ;
+    aio:requiresMandatoryInput aio:ChannelGeometry ,
+        aio:Discharge ;
+    aio:acceptsOptionalInput aio:SeaLevel ,
+        aio:WaterLevel ;
+    rdfs:label "standard step method (steady 1D)"@en ;
+    skos:definition "Steady gradually varied flow along a river: the energy equation solved from one cross-section to the next for a given discharge (a design flood). Gives the peak water-level profile; no flood timing or floodplain storage."@en ;
+    skos:note "Draft for expert validation. HEC-RAS steady flow; usual for flood-risk mapping from a design discharge."@en .
+
+###  https://w3id.org/aio#ForecastUpdating
+aio:ForecastUpdating a aio:HydrologicalMethod ,
+        aio:ModelingMethod ,
+        owl:NamedIndividual ;
+    aio:canBeImplementedIn aio:GRP ;
+    aio:hasApplicationScale aio:CatchmentScale ;
+    aio:hasComputationalCost aio:LowCost ;
+    aio:hasProcessBasis aio:EmpiricalBasis ;
+    aio:hasSpatialRepresentation aio:Lumped ;
+    aio:hasTemporalMode aio:Continuous ;
+    aio:hasTypicalTimeStep aio:Hourly ;
+    aio:producesOutput aio:Discharge ;
+    aio:requiresMandatoryInput aio:Discharge ;
+    aio:supportsTimeStep aio:Hourly ,
+        aio:Daily ;
+    rdfs:label "forecast updating with observed flow"@en ;
+    skos:definition "Corrects the model state and output with the latest observed discharge before each forecast (state updating of the routing store, output error correction)."@en ;
+    skos:note "Draft for expert validation. Needs discharge observed in real time."@en .
+
+###  https://w3id.org/aio#StageStorageCurve
+aio:StageStorageCurve a aio:HydraulicVariable ,
+        aio:ParameterVariable ,
+        owl:NamedIndividual ;
+    aio:parameterizesProcess aio:ChannelFlow ;
+    rdfs:label "stage–storage curve"@en ;
+    skos:definition "Volume stored in a lake or reservoir as a function of its water level (from bathymetry or the dam's documents)."@en ;
+    skos:note "Draft for expert validation."@en .
+
+###  https://w3id.org/aio#GRP
+aio:GRP a aio:SoftwarePlatform ,
+        owl:NamedIndividual ;
+    aio:developedBy "INRAE (HYCAR)" ;
+    aio:hasLicenceCategory aio:RestrictedInstitutional ;
+    aio:isFreeOfCharge "false"^^xsd:boolean ;
+    aio:isOpenSource "false"^^xsd:boolean ;
+    rdfs:label "GRP"@en ;
+    skos:note "GR model for flood forecasting (Génie Rural de Prévision), used by the French flood forecasting services (Vigicrues). Distributed by INRAE to forecasting services. Draft for expert validation."@en .
+
+aio:GR4Jmodel aio:canBeImplementedIn aio:GRP .
+aio:TemperatureIndexMethod aio:canBeImplementedIn aio:Python-R .
+aio:Muskingum-Cunge aio:canBeImplementedIn aio:Python-R ,
+        aio:SIM2 .
+
+aio:EngelundHansen skos:scopeNote "Total load of sand-bed rivers (D50 below about 2 mm). For gravel beds, prefer Meyer-Peter–Müller."@en .
+aio:MeyerPeterMuller skos:scopeNote "Bedload of gravel-bed rivers (D50 above about 2 mm). For sand beds, prefer Engelund–Hansen."@en .
+aio:ManningsEquation skos:scopeNote "As the hydraulics of a flood map: uniform steady flow (normal depth) at each section. A screening approach: it ignores backwater, storage and flood timing."@en .
+
+aio:GR4Jmodel aio:modelsProcess aio:Infiltration ;
+    skos:scopeNote "Its production store partitions rainfall into infiltration (stored) and effective rainfall; its routing store and unit hydrographs transfer it to the outlet."@en .

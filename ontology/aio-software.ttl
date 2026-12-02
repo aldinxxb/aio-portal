@@ -157,6 +157,7 @@ aiosw:RC_GR4J_Daily a aiosw:ReferenceChain ,
     aiosw:chainUsesSoftware aio:Python-R ;
     aiosw:coversProcess aio:Baseflow ,
         aio:Evapotranspiration ,
+        aio:Infiltration ,
         aio:Runoff ;
     aiosw:hasCouplingType aiowf:InternalCoupling ;
     aiosw:hasStep aiosw:RC_GR4J_Daily_S1 ,
@@ -166,7 +167,7 @@ aiosw:RC_GR4J_Daily a aiosw:ReferenceChain ,
         aiosw:RC_GR4J_Daily_S5 ;
     aiosw:instantiatesTemplate aiowf:Tpl_ContinuousWaterBalance ;
     rdfs:label "GR4J daily (R/Python)"@en ;
-    skos:note "Parsimonious lumped model (4 parameters); airGR in R."@en .
+    skos:note "Parsimonious lumped model (4 parameters); airGR in R, with Oudin's PET (the formula GR models are calibrated with). For a basin of several sub-basins, see the semi-distributed GR4J workflow; for snow, GR4J + CemaNeige."@en .
 
 ###  https://w3id.org/aio/software#RC_GR4J_Daily_S1
 aiosw:RC_GR4J_Daily_S1 a aiosw:ChainStep ,
@@ -174,8 +175,8 @@ aiosw:RC_GR4J_Daily_S1 a aiosw:ChainStep ,
     aiosw:stepOrder "1"^^xsd:integer ;
     aiosw:stepRole aiowf:Role_PET ;
     aiosw:stepSoftware aio:Python-R ;
-    aiosw:usesMethod aio:HargeavesMethod ;
-    rdfs:label "GR4J daily (R/Python) – 1: Hargreaves method"@en .
+    aiosw:usesMethod aio:OudinPET ;
+    rdfs:label "GR4J daily (R/Python) – 1: Oudin formula"@en .
 
 ###  https://w3id.org/aio/software#RC_GR4J_Daily_S2
 aiosw:RC_GR4J_Daily_S2 a aiosw:ChainStep ,
@@ -374,7 +375,8 @@ aiosw:RC_HMS_RAS2D_Inundation a aiosw:ReferenceChain ,
         aiosw:RC_HMS_RAS2D_Inundation_S4 ,
         aiosw:RC_HMS_RAS2D_Inundation_S5 ;
     aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
-    rdfs:label "HEC-HMS → HEC-RAS 2D inundation"@en .
+    rdfs:label "HEC-HMS → HEC-RAS 2D inundation"@en ;
+    skos:note "HEC-HMS hydrographs as boundary conditions of a 2D HEC-RAS model. Muskingum–Cunge routes only the reaches upstream of the 2D area: inside it, the 2D model routes the flood itself (routing it twice would delay and flatten the peak)."@en .
 
 ###  https://w3id.org/aio/software#RC_HMS_RAS2D_Inundation_S1
 aiosw:RC_HMS_RAS2D_Inundation_S1 a aiosw:ChainStep ,
@@ -576,18 +578,21 @@ aiosw:RC_SIM2 a aiosw:ReferenceChain ,
     aiosw:chainUsesSoftware aio:ISBA ,
         aio:SIM2 ;
     aiosw:coversProcess aio:Baseflow ,
+        aio:ChannelFlow ,
         aio:Evapotranspiration ,
         aio:GroundWaterFlow ,
         aio:Infiltration ,
-        aio:Recharge ;
+        aio:Recharge ,
+        aio:Runoff ;
     aiosw:hasCouplingType aiowf:OfflineOneWay ;
     aiosw:hasStep aiosw:RC_SIM2_S1 ,
         aiosw:RC_SIM2_S2 ,
         aiosw:RC_SIM2_S3 ,
-        aiosw:RC_SIM2_S4 ;
+        aiosw:RC_SIM2_S4 ,
+        aiosw:RC_SIM2_S5 ;
     aiosw:instantiatesTemplate aiowf:Tpl_RechargeGroundwater ;
     rdfs:label "SIM2 (SAFRAN–ISBA–MODCOU)"@en ;
-    skos:note "Météo-France chain: SAFRAN forcing, ISBA surface, MODCOU groundwater and routing. Run operationally; outputs available as open data (DonneesQuotidiennesSIM)."@en .
+    skos:note "Météo-France chain: SAFRAN forcing, ISBA surface (with its surface runoff), MODCOU groundwater and river routing (river flows every 3 h). Run operationally; outputs available as open data (DonneesQuotidiennesSIM)."@en .
 
 ###  https://w3id.org/aio/software#RC_SIM2_S1
 aiosw:RC_SIM2_S1 a aiosw:ChainStep ,
@@ -624,6 +629,16 @@ aiosw:RC_SIM2_S4 a aiosw:ChainStep ,
     aiosw:stepSoftware aio:SIM2 ;
     aiosw:usesMethod aio:FiniteDifferenceGroundwaterFlow ;
     rdfs:label "SIM2 (SAFRAN–ISBA–MODCOU) – 4: Finite Difference Groundwater Flow"@en .
+
+###  https://w3id.org/aio/software#RC_SIM2_S5
+aiosw:RC_SIM2_S5 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "5"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ChannelRouting ;
+    aiosw:stepSoftware aio:SIM2 ;
+    aiosw:usesMethod aio:Muskingum-Cunge ;
+    rdfs:label "SIM2 (SAFRAN–ISBA–MODCOU) – 5: MODCOU river routing"@en ;
+    skos:note "Draft for expert validation: MODCOU transfers runoff to the river cells and routes it along the network (represented here by a Muskingum-type routing)."@en .
 
 ###  https://w3id.org/aio/software#RC_SWAT_ContinuousWB
 aiosw:RC_SWAT_ContinuousWB a aiosw:ReferenceChain ,
@@ -802,7 +817,7 @@ aiosw:RC_SWAT_TELEMAC2D_Inundation a aiosw:ReferenceChain ,
         aiosw:RC_SWAT_TELEMAC2D_Inundation_S5 ;
     aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
     rdfs:label "SWAT (sub-daily) → TELEMAC-2D inundation, open source"@en ;
-    skos:note "Fully open-source alternative; SWAT must run at a sub-daily step."@en .
+    skos:note "Fully open-source alternative. SWAT runs at a sub-daily step, which requires the Green–Ampt infiltration (the curve number works only at a daily step in SWAT); its hydrographs feed TELEMAC-2D at the upstream boundary."@en .
 
 ###  https://w3id.org/aio/software#RC_SWAT_TELEMAC2D_Inundation_S1
 aiosw:RC_SWAT_TELEMAC2D_Inundation_S1 a aiosw:ChainStep ,
@@ -810,8 +825,8 @@ aiosw:RC_SWAT_TELEMAC2D_Inundation_S1 a aiosw:ChainStep ,
     aiosw:stepOrder "1"^^xsd:integer ;
     aiosw:stepRole aiowf:Role_ExcessRainfall ;
     aiosw:stepSoftware aio:SWAT ;
-    aiosw:usesMethod aio:SCS-CN ;
-    rdfs:label "SWAT (sub-daily) → TELEMAC-2D inundation, open source – 1: SCS curve number"@en .
+    aiosw:usesMethod aio:Green-Ampt ;
+    rdfs:label "SWAT (sub-daily) → TELEMAC-2D inundation, open source – 1: Green–Ampt method"@en .
 
 ###  https://w3id.org/aio/software#RC_SWAT_TELEMAC2D_Inundation_S2
 aiosw:RC_SWAT_TELEMAC2D_Inundation_S2 a aiosw:ChainStep ,

@@ -188,7 +188,10 @@ def essential_split(k, steps: list[dict], template_id: str | None,
             if role in ("Role_Baseflow", "Role_GroundwaterFlow"):
                 mandatory.add(role)
                 break
-    essential = {s["method"] for s in steps if s["role"] in mandatory}
+    known_roles = {s["role"] for s in template["slots"]}
+    # a step whose role the template does not list (forecast updating, the PET of a flood
+    # model) is part of the workflow's design, not a refinement left aside
+    essential = {s["method"] for s in steps if s["role"] in mandatory or s["role"] not in known_roles}
     wanted = set()
     for output in outputs:
         wanted |= k.output_variables.get(output, set())
@@ -353,8 +356,18 @@ def evaluate(k, steps: list[dict], ctx: SimpleNamespace, challenge: str | None =
             shared_modes = modes if shared_modes is None else shared_modes & modes
     shared_modes = shared_modes or set()
     has_modes = any(set(get(k, m, "hasTemporalMode")) - {"SteadyState"} for m in methods)
-    # an offline chain may run a continuous model, extract events and feed an event model
-    mode_ok = bool(shared_modes) or not has_modes or coupling == "OfflineOneWay"
+    # an offline chain may run a continuous model, extract events and feed an event model;
+    # the reverse is impossible: an event-only step cannot feed a step that runs continuously
+    # (between events it gives nothing), e.g. Green-Ampt before a continuous groundwater model
+    event_first = False
+    seen_event_only = False
+    for s in sorted(steps, key=lambda s: s.get("order", 0)):
+        modes = set(get(k, s["method"], "hasTemporalMode")) - {"SteadyState"}
+        if modes == {"EventBased"}:
+            seen_event_only = True
+        elif modes == {"Continuous"} and seen_event_only:
+            event_first = True
+    mode_ok = bool(shared_modes) or not has_modes or (coupling == "OfflineOneWay" and not event_first)
 
     # 10. how much of the challenge's primary processes the chain covers
     if covers is None:
@@ -605,6 +618,14 @@ def pick_software(k, methods: list[str]) -> tuple[dict[str, str | None], str]:
     return {m: (sorted(get(k, m, "canBeImplementedIn")) or [None])[0] for m in methods}, "OfflineOneWay"
 
 
+# above this size, water takes days to reach the outlet: routing is essential (studyrules.LARGE_KM2)
+LARGE_BASIN_KM2 = 10_000
+# templates whose workflows simulate long periods: every generated step must run continuously
+CONTINUOUS_TEMPLATES = {"Tpl_ContinuousWaterBalance", "Tpl_RechargeGroundwater"}
+# maps of flooding: only a gridded or 2D hydraulic method draws them
+FLOOD_MAPS = {"FloodExtentMap", "FloodHazardMap"}
+
+
 def generate(k, template_id: str, ctx: SimpleNamespace, challenge: str | None,
              known: list[frozenset]) -> list[dict]:
     """Chains built by walking the mandatory slots of a template, one method per role.
@@ -618,9 +639,15 @@ def generate(k, template_id: str, ctx: SimpleNamespace, challenge: str | None,
     needed = [s["role"] for s in template["slots"] if s["mandatory"]]
     # continuous water balance: one of baseflow / groundwater flow must also be filled
     either = ["Role_Baseflow", "Role_GroundwaterFlow"] if template_id == "Tpl_ContinuousWaterBalance" else []
+    continuous = template_id in CONTINUOUS_TEMPLATES
+
+    def runs_continuously(m: str) -> bool:
+        modes = set(get(k, m, "hasTemporalMode"))
+        return not modes or bool(modes & {"Continuous", "SteadyState"})
     fillers = {
         role: sorted(m for m in k.facts if role in get(k, m, "fillsRole")
-                     and (not ctx.software or ctx.software in get(k, m, "canBeImplementedIn")))
+                     and (not ctx.software or ctx.software in get(k, m, "canBeImplementedIn"))
+                     and (not continuous or runs_continuously(m)))
         for role in set(slot_roles)
     }
     found: list[dict] = []
@@ -785,9 +812,17 @@ def recommend(k, challenge: str, outputs: list[str], ctx: SimpleNamespace,
             if not variables <= reach:
                 return False
             if methods is not None and "MapForm" in k.output_forms.get(output, set()):
+                # a map of a vertical balance (recharge, soil moisture, ET) can come from a
+                # method applied per unit (cell, HRU) when the workflow itself is spatially
+                # distributed; a flood map needs a gridded or 2D hydraulic method
+                distributed = any(set(get(k, m, "hasSpatialRepresentation")) & {"FullyDistributed", "SemiDistributed"}
+                                  or set(get(k, m, "hasDimensionality")) & {"Dim2D", "Dim3D"} for m in methods)
+                per_unit_ok = distributed and output not in FLOOD_MAPS
                 if not any(variables & set(get(k, m, "producesOutput")) and (
                         "FullyDistributed" in get(k, m, "hasSpatialRepresentation")
-                        or set(get(k, m, "hasDimensionality")) & {"Dim2D", "Dim3D"}) for m in methods):
+                        or set(get(k, m, "hasDimensionality")) & {"Dim2D", "Dim3D"}
+                        or (per_unit_ok and "UnitLevelFormulation" in get(k, m, "hasSpatialRepresentation")))
+                        for m in methods):
                     return False
         return True
 
@@ -800,6 +835,12 @@ def recommend(k, challenge: str, outputs: list[str], ctx: SimpleNamespace,
                 continue                              # not a workflow of the user's software
             # the workflow is judged on its ESSENTIAL steps; the others are recommended aside
             essential, optional = essential_split(k, chain["steps"], chain["template"], outputs)
+            # on a large basin, routing between sub-basins is part of the model, not a refinement
+            study = getattr(ctx, "study", None)
+            if study is not None and (study.area_km2 or 0) > LARGE_BASIN_KM2:
+                routing = [s for s in optional if s["role"] == "Role_ChannelRouting"]
+                essential = sorted(essential + routing, key=lambda s: s.get("order", 0))
+                optional = [s for s in optional if s not in routing]
             verdict = evaluate(k, essential, ctx, challenge, None, chain["coupling"])
             if not passes_licence(verdict, ctx) or not delivers(template, verdict["produced"], verdict["methods"]):
                 continue

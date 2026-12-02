@@ -50,6 +50,14 @@ time step and resolution) and curated reference chains with their steps.
 
   then `POST /refresh` on the backend. A fresh `docker compose up` loads every module.
 
+- **Changing a single-valued fact** (a step's method, a method's process basis or run cost):
+  do not replace the graph in place. GraphDB's reasoner may briefly see the old and the new
+  value together, conclude the two are the same thing (`owl:sameAs`) and keep that conclusion
+  afterwards: in Dec 2026, Green–Ampt became "the same as" SCS-CN that way. Rebuild the
+  repository instead: `curl -X DELETE http://localhost:7200/rest/repositories/aio`, then
+  `docker compose up graphdb-init`. Check with
+  `SELECT * WHERE { ?a owl:sameAs ?b FILTER(?a != ?b) }`, which must return nothing.
+
 ## How 0.9.0 was made
 
 `tools/split_into_modules.py` split the 0.8.0 files (kept in `backup-0.8.0-before-modules/`)

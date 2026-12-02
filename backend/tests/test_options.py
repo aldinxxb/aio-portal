@@ -13,17 +13,17 @@ def test_challenge_options_have_counts():
     result = options("challenge", {}).json()["options"]
     counts = {o["id"]: o["count"] for o in result}
     assert len(result) == 6
-    assert counts["Flood"] == 34
-    assert counts["WaterQuality"] == 35
+    assert counts["Flood"] == 36   # + reservoir routing, steady 1D (Dec 2026 drafts)
+    assert counts["WaterQuality"] == 37   # + reservoir routing, steady 1D
 
 
 def test_process_options_for_flood():
     result = options("process", {"challenge": "Flood"}).json()["options"]
     counts = {o["id"]: o["count"] for o in result}
     assert counts == {
-        "ChannelFlow": 9,
+        "ChannelFlow": 11,
         "GroundWaterFlow": 6,
-        "Infiltration": 9,
+        "Infiltration": 10,   # + GR4J (its production store)
         "Runoff": 12,
         "SedimentTransport": 4,
         "Snowmelt": 1,

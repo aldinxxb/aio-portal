@@ -32,7 +32,7 @@ def test_flood_processes():
 
 def test_flood_methods():
     methods = client.get("/challenges/Flood/methods").json()
-    assert len(methods) == 34
+    assert len(methods) == 36   # + reservoir routing, steady 1D (Dec 2026 drafts)
     kinematic = next(m for m in methods if m["id"] == "KinematicWave")
     assert "RainfallIntensity" in {i["id"] for i in kinematic["inputs"]}
     assert [m["id"] for m in methods if not m["inputs"]] == ["DarcyEquation3D"]  # heads are an initial condition

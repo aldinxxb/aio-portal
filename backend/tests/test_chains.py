@@ -110,12 +110,13 @@ def test_only_the_sediment_workflows_are_blocked_by_data(k):
         c["id"]: chains.evaluate(k, c["steps"], chains.context(), None, c["covers"], c["coupling"])
         for c in k.chains.values()
     }
-    assert len(verdicts) == 25   # + GARDENIA (karst, draft)
+    assert len(verdicts) == 31   # + GARDENIA, GR4J+CemaNeige, GR4J semi-distributed, GRP, estuary, reservoir, steady 1D
     blocked = {i: v["missing"] for i, v in verdicts.items() if v["status"] != chains.RUNNABLE}
     assert blocked == {
         "RC_HECRAS_1DSediment": ["GrainSize", "SedimentPorosity"],
         "RC_Iber_2DSediment": ["CriticalShearStress", "GrainSize", "SedimentPorosity"],
         "RC_TELEMAC2D_GAIA": ["GrainSize", "SedimentPorosity"],   # a real data gap, reported
+        "RC_HMS_Reservoir": ["StageStorageCurve"],                # from the dam's own documents
     }
 
 

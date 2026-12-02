@@ -100,13 +100,47 @@ MODULES = {
     # GARDENIA (BRGM): lumped reservoirs for spring flow and groundwater level
     ("GARDENIA", "SoilMoistureAccounting"): ("Soil reservoir (U) with overflow to the intermediate reservoir", "daily (or 5-day, monthly)", ["Daily"], "recharge area (lumped)", "recharge areas 1–10 000 km²"),
     ("GARDENIA", "Two-zoneGroundwaterModel"): ("Intermediate (H) and groundwater (G1, G2) reservoirs: spring flow and level at a well", "daily", ["Daily"], "aquifer (lumped)", "recharge areas 1–10 000 km²"),
+    # Workflow review (Dec 2026)
+    ("Python-R", "OudinPET"): ("PET input (airGR PE_Oudin)", "daily", ["Daily"], "catchment", "whole catchment"),
+    ("Python-R", "TemperatureIndexMethod"): ("CemaNeige snow module (airGR)", "daily", ["Daily"], "elevation bands of the catchment", "5 elevation bands"),
+    ("Python-R", "Muskingum-Cunge"): ("Routing between sub-basins (airGR semi-distributed, lag or Muskingum)", "daily", ["Daily"], "river reach between sub-basins", "sub-basins 10–10 000 km²"),
+    ("SIM2", "Muskingum-Cunge"): ("MODCOU river routing", "3 h", ["Hourly"], "river cell", "1–4 km nested grid"),
+    ("HEC-HMS", "LevelPoolReservoirRouting"): ("Reservoir element (outflow structures or specified release)", "5 min – 1 day", ["SubHourly", "Hourly", "Daily"], "reservoir", "one element per lake or dam"),
+    ("HEC-RAS", "StandardStepMethod"): ("Steady flow analysis", "steady (one discharge per profile)", ["Daily"], "cross-sections", "cross-sections every 50–500 m"),
+    ("GRP", "GR4Jmodel"): ("GRP production and routing stores", "hourly", ["Hourly"], "catchment (lumped)", "catchments 10–10 000 km²"),
+    ("GRP", "ForecastUpdating"): ("Updating with the last observed discharge", "hourly", ["Hourly"], "catchment outlet", "one gauged outlet"),
+    ("GRP", "OudinPET"): ("PET input (Oudin)", "daily, disaggregated hourly", ["Daily"], "catchment", "whole catchment"),
 }
 
 # ---------------------------------------------------------------------------------------
 # Extra reference workflows: id, label, template, coupling, note, steps
 #   step = (method, [roles], software)
 # ---------------------------------------------------------------------------------------
+GR_PY = [("GR4Jmodel", ["Role_SoilWaterBudget", "Role_ExcessRainfall", "Role_RunoffTransform", "Role_Baseflow"], "Python-R")]
+
 CHAINS = [
+    # Workflow review (Dec 2026); the generated file holds the same, written by hand
+    ("RC_GR4J_CemaNeige", "GR4J + CemaNeige (snow, R/Python)", "Tpl_ContinuousWaterBalance", "InternalCoupling",
+     "Light continuous model for snow-influenced catchments (Alps, Pyrenees): CemaNeige degree-day snow on elevation bands feeding GR4J; airGR in R.",
+     [("OudinPET", ["Role_PET"], "Python-R"), ("TemperatureIndexMethod", ["Role_Snow"], "Python-R")] + GR_PY),
+    ("RC_GR4J_SemiDistributed", "GR4J semi-distributed (sub-basins + routing, R/Python)", "Tpl_ContinuousWaterBalance", "InternalCoupling",
+     "GR4J on each sub-basin, flows routed down the river network (airGR semi-distributed).",
+     [("OudinPET", ["Role_PET"], "Python-R")] + GR_PY + [("Muskingum-Cunge", ["Role_ChannelRouting"], "Python-R")]),
+    ("RC_GRP_Forecast", "GRP flood forecasting with updating", "Tpl_EventFloodHydrograph", "InternalCoupling",
+     "Operational flood forecasting as in the French forecasting services: a GR model run continuously at an hourly step, corrected by the last observed discharge before each forecast.",
+     [("OudinPET", ["Role_PET"], "GRP"), ("GR4Jmodel", ["Role_SoilWaterBudget", "Role_ExcessRainfall", "Role_RunoffTransform", "Role_Baseflow"], "GRP"),
+      ("ForecastUpdating", ["Role_Updating"], "GRP")]),
+    ("RC_TELEMAC2D_Estuary", "River flow + tide → TELEMAC-2D estuary flooding", "Tpl_FloodInundation", "InternalCoupling",
+     "River flow at the upstream boundary (hourly, from a gauge or an hourly model) and sea level at the downstream boundary of a 2D TELEMAC model.",
+     [("ShallowWaterEquations2D", ["Role_Hydraulics"], "TELEMAC-2D")]),
+    ("RC_HMS_Reservoir", "HEC-HMS continuous with a reservoir", "Tpl_ContinuousWaterBalance", "InternalCoupling",
+     "Continuous HEC-HMS model with the lake or dam as a reservoir element (stage–storage curve, release rules).",
+     [("Penman-Monteih", ["Role_PET"], "HEC-HMS"), ("SoilMoistureAccounting", ["Role_SoilWaterBudget", "Role_ExcessRainfall"], "HEC-HMS"),
+      ("Clark-UH", ["Role_RunoffTransform"], "HEC-HMS"), ("LinearReservoir", ["Role_Baseflow"], "HEC-HMS"),
+      ("LevelPoolReservoirRouting", ["Role_ChannelRouting"], "HEC-HMS")]),
+    ("RC_RAS1D_Steady", "HEC-RAS 1D steady flow (design flood levels)", "Tpl_FloodInundation", "InternalCoupling",
+     "Peak water levels along a river for a given discharge (a design flood); no flood timing or floodplain storage.",
+     [("StandardStepMethod", ["Role_Hydraulics"], "HEC-RAS")]),
     ("RC_GARDENIA_Karst", "GARDENIA reservoirs (karst spring, aquifer level)", "Tpl_RechargeGroundwater",
      "OfflineOneWay", "Lumped reservoirs calibrated on spring flow and a piezometer: the usual tool for karst and small aquifers in France (BRGM). PET is computed beforehand (or taken from Météo-France).",
      [("HargeavesMethod", ["Role_PET"], "Python-R"), ("SoilMoistureAccounting", ["Role_SoilWaterBudget", "Role_ExcessRainfall"], "GARDENIA"),
@@ -128,7 +162,7 @@ CHAINS = [
      "InternalCoupling", "Rainfall applied directly on the 2D mesh with curve-number infiltration; the same 2D solver routes runoff and floods. Infiltrated water leaves the model (no return flow).",
      [("SCS-CN", ["Role_ExcessRainfall"], "HEC-RAS"), ("ShallowWaterEquations2D", ["Role_RunoffTransform", "Role_Hydraulics"], "HEC-RAS")]),
     ("RC_MIKESHE_MIKEFLOOD", "MIKE SHE + MIKE 11 + MIKE 21 (MIKE FLOOD)", "Tpl_FloodInundation",
-     "TwoWayCoupling", "Catchment runoff in MIKE SHE, river in MIKE 11, floodplain in MIKE 21, dynamically coupled through MIKE FLOOD links.",
+     "TwoWayCoupling", "Catchment runoff in MIKE SHE (Green–Ampt infiltration, available with the gravity-flow or two-layer unsaturated zone, not with Richards), river in MIKE 11, floodplain in MIKE 21, dynamically coupled through MIKE FLOOD links.",
      [("Green-Ampt", ["Role_ExcessRainfall"], "MIKESHE"), ("DiffusiveWave2D", ["Role_RunoffTransform"], "MIKESHE"),
       ("Saint-VenantEquations1D", ["Role_ChannelRouting"], "MIKE11"), ("ShallowWaterEquations2D", ["Role_Hydraulics"], "MIKE21")]),
     ("RC_MIKESHE_LinearReservoirSZ", "MIKE SHE with linear-reservoir groundwater", "Tpl_ContinuousWaterBalance",
@@ -141,7 +175,7 @@ CHAINS = [
      [("Green-Ampt", ["Role_ExcessRainfall"], "SWAT"), ("SCS-UH", ["Role_RunoffTransform"], "SWAT"),
       ("Muskingum-Cunge", ["Role_ChannelRouting"], "SWAT")]),
     ("RC_SWAT_WaterQuality", "SWAT catchment water quality", "Tpl_UrbanWaterQuality",
-     "InternalCoupling", "Nutrient and pollutant loads from the land phase of SWAT, routed in the channels.",
+     "InternalCoupling", "Pollutant loads from the land phase of SWAT, routed in the channels. Build-up–wash-off stands for SWAT's urban loading; nutrient cycling, MUSLE sediment yield and in-stream kinetics (QUAL2E) are not described in the ontology yet.",
      [("SCS-CN", ["Role_ExcessRainfall"], "SWAT"), ("ConceptualRoutingReservoir", ["Role_RunoffTransform"], "SWAT"),
       ("PollutantBuildupWashoff", ["Role_PollutantLoading"], "SWAT"), ("Muskingum-Cunge", ["Role_ChannelRouting"], "SWAT")]),
     ("RC_SWMM_UrbanDrainage", "SWMM urban drainage (dynamic wave)", "Tpl_EventFloodHydrograph",

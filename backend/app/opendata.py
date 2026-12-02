@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from app import chains, geo, knowledge, ontology, requirements, studyrules, timesteps
 from app.chains import get, ref, refs
 
+LIMIT_NEXT = 3
 METROPOLITAN = "MetropolitanFrance"
 
 
@@ -341,7 +342,7 @@ def assess(k, body: AssessRequest) -> dict:
     recommended["chains"].sort(key=lambda c: ({"hand": 0, "area": 1, "none": 2}[c["readiness"]],
                                               c["kind"] != "reference", -(c["score"] or 0)))
     result["workflows"] = recommended
-    result["next_datasets"] = next_datasets(k, recommended["chains"], discovered, hand, data_step, body.data)
+    result["next_datasets"] = next_datasets(k, recommended["chains"], discovered, hand, data_step, body.data, limit=LIMIT_NEXT)
     return result
 
 
@@ -384,7 +385,9 @@ def next_datasets(k, workflows: list[dict], discovered: list[dict], hand: set[st
             "finer": [v for v in dataset["variables"] if v["id"] in finer],
             "completes": [c["label"] for c in completes],
             "helps": [c["label"] for c in helps],
-            "score": len(completes) * 10 + len(helps) + len(useful | finer) / 100,
+            # a workflow your data is too coarse for cannot run at all: unblocking it counts double
+            "score": len(completes) * 10 + len(helps) + (len(too_coarse) if finer else 0)
+                     + len(useful | finer) / 100,
         })
     ranked.sort(key=lambda d: (-d["score"], d["dataset"]["label"] or ""))
     return ranked[:limit]

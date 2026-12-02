@@ -294,3 +294,85 @@ def test_method_ranking_includes_the_fit_of_its_best_workflow():
                                            "available_variables": ["Precipitation"]}).json()
     fits = {r["id"]: r["study_fit"] for r in body["results"] if r.get("study_fit")}
     assert fits.get("Two-zoneGroundwaterModel", {}).get("fit", 0) > fits.get("FiniteDifferenceGroundwaterFlow", {}).get("fit", 1)
+
+
+# ---- workflow review (Dec 2026): hydrological and hydraulic consistency ---------------------
+
+def test_low_flow_workflows_never_contain_event_only_methods(k):
+    found = workflows(challenge="Drought", outputs=["LowFlowIndicator"], available_variables=["Precipitation"])
+    assert found
+    for chain in found:
+        for step in chain["steps"]:
+            modes = set(k.facts[step["method"]["id"]].get("hasTemporalMode", [])) - {"SteadyState"}
+            assert modes != {"EventBased"}, (chain["label"], step["method"]["id"])
+
+
+def test_an_event_step_cannot_feed_a_continuous_one(k):
+    steps = [{"order": 1, "method": "Green-Ampt", "role": "Role_ExcessRainfall", "software": "SWAT"},
+             {"order": 2, "method": "BoussinesqEquation", "role": "Role_GroundwaterFlow", "software": "FEFLOW"}]
+    if set(k.facts["Green-Ampt"].get("hasTemporalMode", [])) != {"EventBased"}:
+        pytest.skip("Green-Ampt is not event-only in this ontology")
+    verdict = chains.evaluate(k, steps, chains.context(), "Drought", coupling="OfflineOneWay")
+    assert verdict["status"] == "check"
+
+
+def test_climate_change_recharge_maps_have_workflows():
+    found = workflows(challenge="ClimateChange", outputs=["RechargeMap"], available_variables=["Precipitation"])
+    ids = {c["id"] for c in found}
+    assert {"RC_SWAT_MODFLOW", "RC_SIM2"} <= ids
+    assert "RC_GARDENIA_Karst" not in ids                  # lumped: one value, no map
+
+
+def test_swat_sub_daily_uses_green_ampt(k):
+    methods = [s["method"] for s in k.chains["RC_SWAT_TELEMAC2D_Inundation"]["steps"]]
+    assert "Green-Ampt" in methods and "SCS-CN" not in methods
+
+
+def test_no_two_individuals_are_merged_by_the_reasoner(k):
+    """A single-valued fact changed in place once made Green-Ampt 'the same as' SCS-CN."""
+    assert k.facts["Green-Ampt"]["hasProcessBasis"] == ["PhysicalBasis"]
+    assert k.facts["SCS-CN"]["hasProcessBasis"] == ["EmpiricalBasis"]
+
+
+def test_forecasting_prefers_a_workflow_with_updating():
+    found = workflows(challenge="Flood", objective="Forecasting", available_variables=["Precipitation", "Discharge"])
+    grp = next(c for c in found if c["id"] == "RC_GRP_Forecast")
+    assert rule(grp, "Study_ForecastUpdating")["status"] == "pass"
+    others = [rule(c, "Study_ForecastUpdating")["status"] for c in found if c["id"] != "RC_GRP_Forecast"]
+    assert others and set(others) == {"fail"}
+
+
+def test_event_floods_ask_for_the_soil_wetness_before_the_storm():
+    found = workflows(challenge="Flood", available_variables=["Precipitation"])
+    event = next(c for c in found if c["id"] == "RC_HMS_EventFlood")
+    assert rule(event, "Study_AntecedentMoisture")["status"] in ("pass", "fail")
+
+
+def test_steady_or_uniform_hydraulics_are_flagged_as_screening():
+    found = workflows(challenge="Flood", outputs=["WaterLevelSeries"], available_variables=["Precipitation", "Discharge"])
+    steady = next(c for c in found if c["id"] == "RC_RAS1D_Steady")
+    assert rule(steady, "Study_HydraulicsDynamic")["status"] == "fail"
+    unsteady = next(c for c in found if c["id"] == "RC_HMS_RAS1D_Inundation")
+    assert rule(unsteady, "Study_HydraulicsDynamic")["status"] == "pass"
+
+
+def test_estuary_has_a_tide_workflow():
+    found = workflows(challenge="Flood", entity="Estuary", outputs=["FloodExtentMap"],
+                      available_variables=["Precipitation", "Discharge"])
+    estuary = next(c for c in found if c["id"] == "RC_TELEMAC2D_Estuary")
+    assert rule(estuary, "Study_SeaBoundary")["status"] == "pass"
+
+
+def test_snow_catchments_get_a_light_snow_workflow():
+    found = workflows(challenge="Drought", entity="SnowPack", outputs=["LowFlowIndicator"],
+                      available_variables=["Precipitation", "AirTemperature"])
+    assert "RC_GR4J_CemaNeige" in {c["id"] for c in found}
+
+
+def test_semi_distributed_gr4j_suits_a_large_basin():
+    found = workflows(challenge="Drought", outputs=["LowFlowIndicator"], area_km2=116_000,
+                      available_variables=["Precipitation"])
+    semi = next(c for c in found if c["id"] == "RC_GR4J_SemiDistributed")
+    lumped = next(c for c in found if c["id"] == "RC_GR4J_Daily")
+    assert rule(semi, "Study_ApplicationScale")["status"] == "pass"
+    assert rule(lumped, "Study_ApplicationScale")["status"] == "fail"
