@@ -729,11 +729,13 @@ def diagnose(k, req: SetupRequest, reqs: list[dict] | None = None, warnings: lis
                       + timesteps.DISAGGREGATION_WARNING, "rule A: needs disaggregation", "high")
             elif any(k.hours[s] < k.hours[item.step] for s in supports if s in k.hours):
                 finer = timesteps.order(k.hours, [s for s in supports if k.hours.get(s, 1e9) < k.hours[item.step]])
-                issue("STEP_COULD_BE_FINER", WARNING if fine_step_wanted else INFO, variable,
+                # hourly data already is a fine time step (requirements.FINE_STEPS): only a note then
+                too_slow = fine_step_wanted and item.step not in requirements.FINE_STEPS
+                issue("STEP_COULD_BE_FINER", WARNING if too_slow else INFO, variable,
                       f"{name(k, m)} can run at a finer step ({names(k, finer)}) than your "
                       f"{name(k, item.step)} {label}"
-                      + (": your study needs fine time steps." if fine_step_wanted else "."),
-                      "", "high" if fine_step_wanted else "low")
+                      + (": your study needs fine time steps." if too_slow else "."),
+                      "", "high" if too_slow else "low")
             break
     check("data", "Data", {"MISSING_INPUT", "MISSING_INPUT_COMPONENT", "STEP_TOO_COARSE", "NO_CALIBRATION_DATA",
                            "STEP_COULD_BE_FINER", "MISSING_PARAMETER"},

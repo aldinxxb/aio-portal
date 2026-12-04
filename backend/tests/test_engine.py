@@ -11,7 +11,7 @@ def recommend(body: dict):
 
 def test_nothing_available():
     result = recommend({"challenge": "Flood"}).json()
-    assert result["counts"] == {"needs_complementary_data": 35, "inputs_not_recorded": 1}
+    assert result["counts"] == {"needs_complementary_data": 36}
     assert "directly_applicable" not in result["counts"]
 
 
@@ -30,7 +30,7 @@ def test_several_variables():
         "available_variables": ["RainfallIntensity", "HydraulicHead", "Discharge", "Precipitation"],
     }
     counts = recommend(body).json()["counts"]
-    assert counts == {"directly_applicable": 7, "needs_complementary_data": 28, "inputs_not_recorded": 1}
+    assert counts == {"directly_applicable": 7, "needs_complementary_data": 29}
 
 
 def test_process_filter():

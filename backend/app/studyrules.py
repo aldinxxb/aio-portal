@@ -38,6 +38,9 @@ MAP_OUTPUTS_FLOOD = {"FloodExtentMap", "FloodHazardMap"}
 FINE = {"Hourly", "SubHourly"}
 SMALL_KM2 = 50          # below: a flood peaks within hours (time of concentration < 1 day)
 LARGE_KM2 = 10_000      # above: water takes days to cross the basin; routing is needed
+# rain applied on the 2D mesh of a hydraulic model: published studies go up to about 232 km2
+RAIN_ON_GRID_KM2 = 250
+RAIN_ON_GRID = {"ShallowWaterEquations2D"}   # (the diffusive wave of MIKE SHE is a catchment model)
 TIME_SERIES_KINDS = {"forcing", "boundary"}
 
 # the ontology's own rules a workflow is already judged on elsewhere
@@ -511,6 +514,21 @@ def extra_rules(study) -> list[dict]:
 
     # ---- the size of the study area ------------------------------------------------
     area = study.area_km2
+
+    def rain_on_grid(k, W, s, a=area):
+        if not set(roles_in(W, "Role_RunoffTransform")) & RAIN_ON_GRID:
+            return "unknown", "no rain-on-grid step"
+        if a is None:
+            return "fail", f"only for catchments under about {RAIN_ON_GRID_KM2} km²: check the size of yours"
+        if a > RAIN_ON_GRID_KM2:
+            return "fail", f"your area is {a:,.0f} km²"
+        return "pass", f"your area is {a:,.0f} km²"
+    found.append(rule("Study_RainOnGridSize", "small catchment for rain on a 2D mesh",
+                      # size known: a limit; unknown: a caution that lowers the rank
+                      "soft" if area is None else "hard", 0.10 if area is None else 0.0,
+                      "Rain applied directly on a 2D mesh suits short, single storms on small catchments:"
+                      " infiltrated water never returns to the river, and the mesh gets too heavy on large ones.",
+                      ["area"], rain_on_grid))
     if area is not None and area < SMALL_KM2 and study.challenge == "Flood":
         found.append(rule("Study_SmallCatchmentStep", "hourly or finer for a small catchment", "soft", 0.10,
                           f"A catchment of {area:.0f} km² peaks within hours: a daily step misses the flood.",

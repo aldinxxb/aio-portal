@@ -35,7 +35,7 @@ def test_flood_methods():
     assert len(methods) == 36   # + reservoir routing, steady 1D (Dec 2026 drafts)
     kinematic = next(m for m in methods if m["id"] == "KinematicWave")
     assert "RainfallIntensity" in {i["id"] for i in kinematic["inputs"]}
-    assert [m["id"] for m in methods if not m["inputs"]] == ["DarcyEquation3D"]  # heads are an initial condition
+    assert [m["id"] for m in methods if not m["inputs"]] == []   # 3D Darcy: driven by recharge (Dec 2026 draft)
 
 
 def test_unknown_challenge_is_404():

@@ -7329,7 +7329,6 @@ aio:SCS-CN a aio:ModelingMethod ,
     aio:acceptsOptionalInput aio:SoilMoisture ;
     aio:canBeImplementedIn aio:HEC-HMS ,
         aio:HEC-RAS ,
-        aio:SMASH ,
         aio:SWAT ;
     aio:hasApplicationScale aio:CatchmentScale ;
     aio:hasPhysicalParameter aio:CurveNumber ,
@@ -8323,8 +8322,9 @@ aio:TELEMAC-1D a aio:SoftwarePlatform ,
     aio:isFreeOfCharge "true"^^xsd:boolean ;
     aio:isOpenSource "true"^^xsd:boolean ;
     dct:license <http://spdx.org/licenses/GPL-3.0-only> ;
-    rdfs:label "TELEMAC-1D"@en ;
-    skos:note "1D river module of openTELEMAC (MASCARET)."@en .
+    rdfs:label "MASCARET (TELEMAC 1D)"@en ;
+    skos:altLabel "TELEMAC-1D"@en ;
+    skos:note "1D free-surface module of the openTELEMAC-MASCARET system (Saint-Venant equations)."@en .
 
 ###  https://w3id.org/aio#TELEMAC-2D
 aio:TELEMAC-2D a aio:SoftwarePlatform ,

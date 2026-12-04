@@ -100,6 +100,10 @@ MODULES = {
     # GARDENIA (BRGM): lumped reservoirs for spring flow and groundwater level
     ("GARDENIA", "SoilMoistureAccounting"): ("Soil reservoir (U) with overflow to the intermediate reservoir", "daily (or 5-day, monthly)", ["Daily"], "recharge area (lumped)", "recharge areas 1–10 000 km²"),
     ("GARDENIA", "Two-zoneGroundwaterModel"): ("Intermediate (H) and groundwater (G1, G2) reservoirs: spring flow and level at a well", "daily", ["Daily"], "aquifer (lumped)", "recharge areas 1–10 000 km²"),
+    # Literature search (Dec 2026)
+    ('TELEMAC-2D', 'SCS-CN'): ('Runoff by curve number (rain on the mesh)', 'seconds (2D time step)', ['SubHourly'], 'mesh node', 'mesh 1–50 m'),
+    ('FEFLOW', 'DarcyEquation3D'): ('3D saturated flow (finite elements)', 'adaptive, daily results', ['Daily'], 'finite element', 'elements 10–500 m'),
+    ('HEC-HMS', 'SCS-UH'): ('Transform: SCS unit hydrograph', '5 min – 1 h', ['SubHourly', 'Hourly'], 'subbasin', 'subbasins 1–100 km²'),
     # Workflow review (Dec 2026)
     ("Python-R", "OudinPET"): ("PET input (airGR PE_Oudin)", "daily", ["Daily"], "catchment", "whole catchment"),
     ("Python-R", "TemperatureIndexMethod"): ("CemaNeige snow module (airGR)", "daily", ["Daily"], "elevation bands of the catchment", "5 elevation bands"),
@@ -119,6 +123,19 @@ MODULES = {
 GR_PY = [("GR4Jmodel", ["Role_SoilWaterBudget", "Role_ExcessRainfall", "Role_RunoffTransform", "Role_Baseflow"], "Python-R")]
 
 CHAINS = [
+    # Literature search (Dec 2026)
+    ('RC_HMS_Iber_Warning', 'HEC-HMS → Iber+ flood early warning', 'Tpl_FloodInundation', 'OfflineOneWay',
+     'Forecast rain drives HEC-HMS; when the computed outflow exceeds a threshold (the 90th percentile of past flows), it becomes the inflow of a 2D Iber+ model of the areas at risk. Baseflow is neglected for such events. Miño River, Spain: González-Cao et al. (2019), NHESS 19, 2583.',
+     [('SCS-CN', ['Role_ExcessRainfall'], 'HEC-HMS'), ('SCS-UH', ['Role_RunoffTransform'], 'HEC-HMS'), ('Muskingum-Cunge', ['Role_ChannelRouting'], 'HEC-HMS'), ('ShallowWaterEquations2D', ['Role_Hydraulics'], 'IberPlus')]),
+    ('RC_TELEMAC2D_RainOnGrid', 'TELEMAC-2D rain-on-grid', 'Tpl_FloodInundation', 'InternalCoupling',
+     'Rain applied directly on the 2D mesh with curve-number infiltration. Suits short single-storm flash floods on small catchments; weak on long events with several peaks, because infiltrated water never returns to the river. Godara et al. (2024), Frontiers in Water.',
+     [('SCS-CN', ['Role_ExcessRainfall'], 'TELEMAC-2D'), ('ShallowWaterEquations2D', ['Role_RunoffTransform', 'Role_Hydraulics'], 'TELEMAC-2D')]),
+    ('RC_MIKESHE_FEFLOW', 'MIKE SHE → FEFLOW valley aquifer (AquaVar)', 'Tpl_RechargeGroundwater', 'OfflineOneWay',
+     'Catchment hydrology in MIKE SHE gives the boundary conditions of a 3D FEFLOW model of the valley aquifer. In AquaVar (Var River, Nice) FEFLOW also exchanges water with a 2D MIKE 21 river model; the flood side is the MIKE SHE + MIKE 11 + MIKE 21 workflow. The evapotranspiration and soil methods are assumed, the paper does not name them. Gourbesville et al. (2018), HIC 2018.',
+     [('Penman-Monteih', ['Role_PET'], 'MIKESHE'), ('LayeredSoilWaterBudget', ['Role_SoilWaterBudget'], 'MIKESHE'), ('DarcyEquation3D', ['Role_GroundwaterFlow'], 'FEFLOW')]),
+    ('RC_MIKE11_FEFLOW', 'MIKE 11 ↔ FEFLOW river–aquifer exchange', 'Tpl_RechargeGroundwater', 'TwoWayCoupling',
+     "A 1D MIKE 11 river and a 3D FEFLOW aquifer exchange water along the river bed (DHI's IfmMIKE11 plug-in): alluvial aquifers, pumping near a river, low flows. Check that the plug-in supports your FEFLOW version.",
+     [('DarcyEquation3D', ['Role_GroundwaterFlow'], 'FEFLOW'), ('Saint-VenantEquations1D', ['Role_Hydraulics'], 'MIKE11')]),
     # Workflow review (Dec 2026); the generated file holds the same, written by hand
     ("RC_GR4J_CemaNeige", "GR4J + CemaNeige (snow, R/Python)", "Tpl_ContinuousWaterBalance", "InternalCoupling",
      "Light continuous model for snow-influenced catchments (Alps, Pyrenees): CemaNeige degree-day snow on elevation bands feeding GR4J; airGR in R.",

@@ -65,7 +65,7 @@ def test_only_hourly_or_finer_rain_is_fine_enough_for_modclark(k):
     supports = chains.get(k, "ModClark", "supportsTimeStep")
     fine = {s["dataset"] for s in k.data["Precipitation"]
             if s["dataset"] and s["step"] and timesteps.dataset_ok(k.hours, s["step"], supports)}
-    assert fine == {"ERA5", "ERA5-Land", "IMERG", "PackageRadar"}
+    assert fine == {"Comephore", "ERA5", "ERA5-Land", "IMERG", "PackageRadar"}
 
 
 def test_hourly_results_include_hourly_and_sub_hourly_methods(k):
@@ -110,7 +110,7 @@ def test_only_the_sediment_workflows_are_blocked_by_data(k):
         c["id"]: chains.evaluate(k, c["steps"], chains.context(), None, c["covers"], c["coupling"])
         for c in k.chains.values()
     }
-    assert len(verdicts) == 31   # + GARDENIA, GR4J+CemaNeige, GR4J semi-distributed, GRP, estuary, reservoir, steady 1D
+    assert len(verdicts) == 35   # + 4 from the literature search (Dec 2026);  # + GARDENIA, GR4J+CemaNeige, GR4J semi-distributed, GRP, estuary, reservoir, steady 1D
     blocked = {i: v["missing"] for i, v in verdicts.items() if v["status"] != chains.RUNNABLE}
     assert blocked == {
         "RC_HECRAS_1DSediment": ["GrainSize", "SedimentPorosity"],

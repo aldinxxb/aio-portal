@@ -1,3 +1,8 @@
+@prefix unit: <http://qudt.org/vocab/unit/> .
+@prefix qudt: <http://qudt.org/schema/qudt/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
 @prefix aio: <https://w3id.org/aio#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -336,3 +341,146 @@ aio:ManningsEquation skos:scopeNote "As the hydraulics of a flood map: uniform s
 
 aio:GR4Jmodel aio:modelsProcess aio:Infiltration ;
     skos:scopeNote "Its production store partitions rainfall into infiltration (stored) and effective rainfall; its routing store and unit hydrographs transfer it to the outlet."@en .
+
+#################################################################
+#    Literature search (Dec 2026) - DRAFT FOR EXPERT VALIDATION
+#################################################################
+
+###  https://w3id.org/aio#Comephore
+aio:Comephore a dcat:Dataset ,
+        owl:NamedIndividual ;
+    aio:containsVariable aio:PrecipitationComephore ;
+    aio:hasTemporalNature aio:TimeSeriesRecord ;
+    aio:isOngoing "true"^^xsd:boolean ;
+    dcat:landingPage <https://www.data.gouv.fr/datasets/reanalyses-comephore/> ;
+    dct:license <https://www.etalab.gouv.fr/licence-ouverte-open-licence> ;
+    dct:publisher aio:MeteoFrance ;
+    dct:spatial aio:MetropolitanFrance ;
+    dct:temporal aio:Period_Comephore ;
+    rdfs:label "COMEPHORE"@en ;
+    skos:definition "Hourly precipitation reanalysis merging radar and rain gauges, 1 km grid, mainland France."@en ;
+    skos:note "Monthly archives, published about two months later. Draft for expert validation."@en .
+
+aio:Period_Comephore a dct:PeriodOfTime ,
+        owl:NamedIndividual ;
+    dcat:startDate "1997-01-01"^^xsd:date ;
+    rdfs:label "Temporal coverage of COMEPHORE"@en .
+
+###  https://w3id.org/aio#PrecipitationComephore
+aio:PrecipitationComephore a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:RemoteSensing ;
+    aio:hasProvenance aio:Reanalysis ;
+    aio:hasTimeStepClass aio:Hourly ;
+    aio:representsVariable aio:Precipitation ;
+    dcat:temporalResolution "PT1H"^^xsd:duration ;
+    dcat:spatialResolutionInMeters "1000.0"^^xsd:decimal ;
+    qudt:hasUnit unit:MilliM ;
+    rdfs:label "Precipitation (COMEPHORE)"@en .
+
+###  https://w3id.org/aio#CAMELS-FR
+aio:CAMELS-FR a dcat:Dataset ,
+        owl:NamedIndividual ;
+    aio:containsVariable aio:DischargeCAMELSFR ,
+        aio:PrecipitationCAMELSFR ,
+        aio:PotentialEvapotranspirationCAMELSFR ,
+        aio:AirTemperatureCAMELSFR ;
+    aio:hasTemporalNature aio:TimeSeriesRecord ;
+    aio:isOngoing "false"^^xsd:boolean ;
+    dcat:landingPage <https://doi.org/10.57745/WH7FJR> ;
+    dct:publisher aio:INRAE ;
+    dct:spatial aio:MetropolitanFrance ;
+    dct:temporal aio:Period_CAMELSFR ;
+    rdfs:label "CAMELS-FR"@en ;
+    skos:definition "Daily streamflow and catchment-average climate of 654 French catchments, for calibrating and comparing rainfall-runoff models."@en ;
+    skos:note "Only the 654 selected catchments, not any outlet: check that yours is in the list. Climate from the SAFRAN reanalysis. Delaigue et al. (2025), ESSD 17, 1461. Draft for expert validation."@en .
+
+aio:Period_CAMELSFR a dct:PeriodOfTime ,
+        owl:NamedIndividual ;
+    dcat:startDate "1970-01-01"^^xsd:date ;
+    dcat:endDate "2021-12-31"^^xsd:date ;
+    rdfs:label "Temporal coverage of CAMELS-FR"@en .
+
+###  https://w3id.org/aio#INRAE
+aio:INRAE a foaf:Organization ,
+        owl:NamedIndividual ;
+    rdfs:label "INRAE"@en .
+
+###  https://w3id.org/aio#DischargeCAMELSFR
+aio:DischargeCAMELSFR a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:InSitu ;
+    aio:hasProvenance aio:Observed ;
+    aio:hasTimeStepClass aio:Daily ;
+    aio:representsVariable aio:Discharge ;
+    dcat:temporalResolution "P1D"^^xsd:duration ;
+    rdfs:label "Discharge (CAMELS-FR)"@en .
+
+###  https://w3id.org/aio#PrecipitationCAMELSFR
+aio:PrecipitationCAMELSFR a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:ModelBased ;
+    aio:hasProvenance aio:Reanalysis ;
+    aio:hasTimeStepClass aio:Daily ;
+    aio:representsVariable aio:Precipitation ;
+    dcat:temporalResolution "P1D"^^xsd:duration ;
+    rdfs:label "Precipitation (CAMELS-FR)"@en .
+
+###  https://w3id.org/aio#PotentialEvapotranspirationCAMELSFR
+aio:PotentialEvapotranspirationCAMELSFR a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:ModelBased ;
+    aio:hasProvenance aio:Reanalysis ;
+    aio:hasTimeStepClass aio:Daily ;
+    aio:representsVariable aio:PotentialEvapotranspiration ;
+    dcat:temporalResolution "P1D"^^xsd:duration ;
+    rdfs:label "Potential evapotranspiration (CAMELS-FR)"@en .
+
+###  https://w3id.org/aio#AirTemperatureCAMELSFR
+aio:AirTemperatureCAMELSFR a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:ModelBased ;
+    aio:hasProvenance aio:Reanalysis ;
+    aio:hasTimeStepClass aio:Daily ;
+    aio:representsVariable aio:AirTemperature ;
+    dcat:temporalResolution "P1D"^^xsd:duration ;
+    rdfs:label "Air temperature (CAMELS-FR)"@en .
+
+###  https://w3id.org/aio#HubEauQualiteRivieres
+aio:HubEauQualiteRivieres a dcat:Dataset ,
+        owl:NamedIndividual ;
+    aio:containsVariable aio:PollutantConcentrationNaiades ,
+        aio:WaterQualityParameterNaiades ;
+    aio:hasTemporalNature aio:TimeSeriesRecord ;
+    aio:isOngoing "true"^^xsd:boolean ;
+    dcat:landingPage <https://www.data.gouv.fr/dataservices/hubeau-qualite-des-cours-deau> ;
+    dct:publisher aio:HubEau ,
+        aio:OFB ;
+    dct:spatial aio:France ;
+    rdfs:label "Hub'Eau - Qualité des cours d'eau"@fr ;
+    skos:definition "Physico-chemical measurements in rivers and lakes (nitrates, pesticides, metals, conductivity...) from the Naïades database, REST API."@en ;
+    skos:note "Water samples at stations: dates and frequency depend on the station. Draft for expert validation."@en .
+
+###  https://w3id.org/aio#PollutantConcentrationNaiades
+aio:PollutantConcentrationNaiades a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:InSitu ;
+    aio:hasProvenance aio:Observed ;
+    aio:hasTimeStepClass aio:MonthlyOrLonger ;
+    aio:representsVariable aio:PollutantConcetration ;
+    rdfs:label "Pollutant concentration in rivers (Naïades)"@en .
+
+###  https://w3id.org/aio#WaterQualityParameterNaiades
+aio:WaterQualityParameterNaiades a aio:DataVariable ,
+        owl:NamedIndividual ;
+    aio:hasAcquisitionMethod aio:InSitu ;
+    aio:hasProvenance aio:Observed ;
+    aio:hasTimeStepClass aio:MonthlyOrLonger ;
+    aio:representsVariable aio:WaterQualityParameter ;
+    rdfs:label "River water quality (Naïades)"@en .
+
+# the curve number is the runoff option of TELEMAC-2D (rain on the mesh)
+aio:SCS-CN aio:canBeImplementedIn aio:TELEMAC-2D .
+
+# a 3D groundwater model is driven by recharge, like the finite-difference one
+aio:DarcyEquation3D aio:requiresMandatoryInput aio:RechargeRate .

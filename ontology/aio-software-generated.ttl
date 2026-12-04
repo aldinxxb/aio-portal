@@ -1885,3 +1885,205 @@ aiosw:RC_RAS1D_Steady_S1 a aiosw:ChainStep ,
     aiosw:stepSoftware aio:HEC-RAS ;
     aiosw:usesMethod aio:StandardStepMethod ;
     rdfs:label "HEC-RAS 1D steady flow (design flood levels) – 1: StandardStepMethod"@en .
+
+#################################################################
+#    Literature search (Dec 2026) - DRAFT FOR EXPERT VALIDATION
+#    (also in the tables of build_software_ttl.py)
+#################################################################
+
+###  https://w3id.org/aio/software#Module_TELEMAC_2D_SCS_CN
+aiosw:Module_TELEMAC_2D_SCS_CN a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:SCS-CN ;
+    aiosw:moduleName "Runoff by curve number (rain on the mesh)"@en ;
+    aiosw:moduleOf aio:TELEMAC-2D ;
+    aiosw:moduleResolution "mesh 1–50 m"@en ;
+    aiosw:moduleSpatialUnit "mesh node"@en ;
+    aiosw:moduleTimeStep "seconds (2D time step)"@en ;
+    aiosw:moduleTimeStepClass aio:SubHourly ;
+    rdfs:label "Runoff by curve number (rain on the mesh) (TELEMAC-2D)"@en .
+
+###  https://w3id.org/aio/software#Module_FEFLOW_DarcyEquation3D
+aiosw:Module_FEFLOW_DarcyEquation3D a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:DarcyEquation3D ;
+    aiosw:moduleName "3D saturated flow (finite elements)"@en ;
+    aiosw:moduleOf aio:FEFLOW ;
+    aiosw:moduleResolution "elements 10–500 m"@en ;
+    aiosw:moduleSpatialUnit "finite element"@en ;
+    aiosw:moduleTimeStep "adaptive, daily results"@en ;
+    aiosw:moduleTimeStepClass aio:Daily ;
+    rdfs:label "3D saturated flow (finite elements) (FEFLOW)"@en .
+
+###  https://w3id.org/aio/software#Module_HEC_HMS_SCS_UH
+aiosw:Module_HEC_HMS_SCS_UH a aiosw:SoftwareModule ,
+        owl:NamedIndividual ;
+    aiosw:implementsMethod aio:SCS-UH ;
+    aiosw:moduleName "Transform: SCS unit hydrograph"@en ;
+    aiosw:moduleOf aio:HEC-HMS ;
+    aiosw:moduleResolution "subbasins 1–100 km²"@en ;
+    aiosw:moduleSpatialUnit "subbasin"@en ;
+    aiosw:moduleTimeStep "5 min – 1 h"@en ;
+    aiosw:moduleTimeStepClass aio:SubHourly , aio:Hourly ;
+    rdfs:label "Transform: SCS unit hydrograph (HEC-HMS)"@en .
+
+###  https://w3id.org/aio/software#RC_HMS_Iber_Warning
+aiosw:RC_HMS_Iber_Warning a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:HEC-HMS ,
+        aio:IberPlus ;
+    aiosw:coversProcess aio:ChannelFlow ,
+        aio:Infiltration ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:OfflineOneWay ;
+    aiosw:hasStep aiosw:RC_HMS_Iber_Warning_S1 ,
+        aiosw:RC_HMS_Iber_Warning_S2 ,
+        aiosw:RC_HMS_Iber_Warning_S3 ,
+        aiosw:RC_HMS_Iber_Warning_S4 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
+    rdfs:label "HEC-HMS → Iber+ flood early warning"@en ;
+    skos:note "Forecast rain drives HEC-HMS; when the computed outflow exceeds a threshold (the 90th percentile of past flows), it becomes the inflow of a 2D Iber+ model of the areas at risk. Baseflow is neglected for such events. Miño River, Spain: González-Cao et al. (2019), NHESS 19, 2583. Draft for expert validation."@en .
+
+aiosw:RC_HMS_Iber_Warning_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:SCS-CN ;
+    rdfs:label "HEC-HMS → Iber+ flood early warning – 1: SCS-CN"@en .
+
+aiosw:RC_HMS_Iber_Warning_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:SCS-UH ;
+    rdfs:label "HEC-HMS → Iber+ flood early warning – 2: SCS-UH"@en .
+
+aiosw:RC_HMS_Iber_Warning_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ChannelRouting ;
+    aiosw:stepSoftware aio:HEC-HMS ;
+    aiosw:usesMethod aio:Muskingum-Cunge ;
+    rdfs:label "HEC-HMS → Iber+ flood early warning – 3: Muskingum-Cunge"@en .
+
+aiosw:RC_HMS_Iber_Warning_S4 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "4"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Hydraulics ;
+    aiosw:stepSoftware aio:IberPlus ;
+    aiosw:usesMethod aio:ShallowWaterEquations2D ;
+    rdfs:label "HEC-HMS → Iber+ flood early warning – 4: ShallowWaterEquations2D"@en .
+
+###  https://w3id.org/aio/software#RC_TELEMAC2D_RainOnGrid
+aiosw:RC_TELEMAC2D_RainOnGrid a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:TELEMAC-2D ;
+    aiosw:coversProcess aio:ChannelFlow ,
+        aio:Infiltration ,
+        aio:Runoff ;
+    aiosw:hasCouplingType aiowf:InternalCoupling ;
+    aiosw:hasStep aiosw:RC_TELEMAC2D_RainOnGrid_S1 ,
+        aiosw:RC_TELEMAC2D_RainOnGrid_S2 ,
+        aiosw:RC_TELEMAC2D_RainOnGrid_S3 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_FloodInundation ;
+    rdfs:label "TELEMAC-2D rain-on-grid"@en ;
+    skos:note "Rain applied directly on the 2D mesh with curve-number infiltration. Suits short single-storm flash floods on small catchments; weak on long events with several peaks, because infiltrated water never returns to the river. Godara et al. (2024), Frontiers in Water. Draft for expert validation."@en .
+
+aiosw:RC_TELEMAC2D_RainOnGrid_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_ExcessRainfall ;
+    aiosw:stepSoftware aio:TELEMAC-2D ;
+    aiosw:usesMethod aio:SCS-CN ;
+    rdfs:label "TELEMAC-2D rain-on-grid – 1: SCS-CN"@en .
+
+aiosw:RC_TELEMAC2D_RainOnGrid_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_RunoffTransform ;
+    aiosw:stepSoftware aio:TELEMAC-2D ;
+    aiosw:usesMethod aio:ShallowWaterEquations2D ;
+    rdfs:label "TELEMAC-2D rain-on-grid – 2: ShallowWaterEquations2D"@en .
+
+aiosw:RC_TELEMAC2D_RainOnGrid_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Hydraulics ;
+    aiosw:stepSoftware aio:TELEMAC-2D ;
+    aiosw:usesMethod aio:ShallowWaterEquations2D ;
+    rdfs:label "TELEMAC-2D rain-on-grid – 3: ShallowWaterEquations2D"@en .
+
+###  https://w3id.org/aio/software#RC_MIKESHE_FEFLOW
+aiosw:RC_MIKESHE_FEFLOW a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:FEFLOW ,
+        aio:MIKESHE ;
+    aiosw:coversProcess aio:Baseflow ,
+        aio:Evapotranspiration ,
+        aio:GroundWaterFlow ,
+        aio:Infiltration ,
+        aio:Recharge ;
+    aiosw:hasCouplingType aiowf:OfflineOneWay ;
+    aiosw:hasStep aiosw:RC_MIKESHE_FEFLOW_S1 ,
+        aiosw:RC_MIKESHE_FEFLOW_S2 ,
+        aiosw:RC_MIKESHE_FEFLOW_S3 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_RechargeGroundwater ;
+    rdfs:label "MIKE SHE → FEFLOW valley aquifer (AquaVar)"@en ;
+    skos:note "Catchment hydrology in MIKE SHE gives the boundary conditions of a 3D FEFLOW model of the valley aquifer. In AquaVar (Var River, Nice) FEFLOW also exchanges water with a 2D MIKE 21 river model; the flood side is the MIKE SHE + MIKE 11 + MIKE 21 workflow. The evapotranspiration and soil methods are assumed, the paper does not name them. Gourbesville et al. (2018), HIC 2018. Draft for expert validation."@en .
+
+aiosw:RC_MIKESHE_FEFLOW_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_PET ;
+    aiosw:stepSoftware aio:MIKESHE ;
+    aiosw:usesMethod aio:Penman-Monteih ;
+    rdfs:label "MIKE SHE → FEFLOW valley aquifer (AquaVar) – 1: Penman-Monteih"@en .
+
+aiosw:RC_MIKESHE_FEFLOW_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_SoilWaterBudget ;
+    aiosw:stepSoftware aio:MIKESHE ;
+    aiosw:usesMethod aio:LayeredSoilWaterBudget ;
+    rdfs:label "MIKE SHE → FEFLOW valley aquifer (AquaVar) – 2: LayeredSoilWaterBudget"@en .
+
+aiosw:RC_MIKESHE_FEFLOW_S3 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "3"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_GroundwaterFlow ;
+    aiosw:stepSoftware aio:FEFLOW ;
+    aiosw:usesMethod aio:DarcyEquation3D ;
+    rdfs:label "MIKE SHE → FEFLOW valley aquifer (AquaVar) – 3: DarcyEquation3D"@en .
+
+###  https://w3id.org/aio/software#RC_MIKE11_FEFLOW
+aiosw:RC_MIKE11_FEFLOW a aiosw:ReferenceChain ,
+        owl:NamedIndividual ;
+    aiosw:chainUsesSoftware aio:FEFLOW ,
+        aio:MIKE11 ;
+    aiosw:coversProcess aio:Baseflow ,
+        aio:ChannelFlow ,
+        aio:GroundWaterFlow ;
+    aiosw:hasCouplingType aiowf:TwoWayCoupling ;
+    aiosw:hasStep aiosw:RC_MIKE11_FEFLOW_S1 ,
+        aiosw:RC_MIKE11_FEFLOW_S2 ;
+    aiosw:instantiatesTemplate aiowf:Tpl_RechargeGroundwater ;
+    rdfs:label "MIKE 11 ↔ FEFLOW river–aquifer exchange"@en ;
+    skos:note "A 1D MIKE 11 river and a 3D FEFLOW aquifer exchange water along the river bed (DHI's IfmMIKE11 plug-in): alluvial aquifers, pumping near a river, low flows. Check that the plug-in supports your FEFLOW version. Draft for expert validation."@en .
+
+aiosw:RC_MIKE11_FEFLOW_S1 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "1"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_GroundwaterFlow ;
+    aiosw:stepSoftware aio:FEFLOW ;
+    aiosw:usesMethod aio:DarcyEquation3D ;
+    rdfs:label "MIKE 11 ↔ FEFLOW river–aquifer exchange – 1: DarcyEquation3D"@en .
+
+aiosw:RC_MIKE11_FEFLOW_S2 a aiosw:ChainStep ,
+        owl:NamedIndividual ;
+    aiosw:stepOrder "2"^^xsd:integer ;
+    aiosw:stepRole aiowf:Role_Hydraulics ;
+    aiosw:stepSoftware aio:MIKE11 ;
+    aiosw:usesMethod aio:Saint-VenantEquations1D ;
+    rdfs:label "MIKE 11 ↔ FEFLOW river–aquifer exchange – 2: Saint-VenantEquations1D"@en .

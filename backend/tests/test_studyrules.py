@@ -75,7 +75,8 @@ def test_future_climate_without_projections_is_explained():
                       available_variables=["Precipitation"])
     assert found
     for chain in found:
-        assert any("climate projections" in r for r in chain["reasons"])
+        # a workflow fed by recharge and flow has no climate input at all: flagged for that instead
+        assert any("climate projections" in r or "driver is a method input" in r for r in chain["reasons"])
         assert "climate projections preferred" not in [r["label"] for r in chain["study_fit"]["rules"]]
 
 
@@ -376,3 +377,45 @@ def test_semi_distributed_gr4j_suits_a_large_basin():
     lumped = next(c for c in found if c["id"] == "RC_GR4J_Daily")
     assert rule(semi, "Study_ApplicationScale")["status"] == "pass"
     assert rule(lumped, "Study_ApplicationScale")["status"] == "fail"
+
+
+# ---- literature search (Dec 2026): published practices added as workflows ----------------------
+
+@pytest.mark.parametrize("chain, methods", [
+    ("RC_HMS_Iber_Warning", {"SCS-CN", "SCS-UH", "Muskingum-Cunge", "ShallowWaterEquations2D"}),
+    ("RC_TELEMAC2D_RainOnGrid", {"SCS-CN", "ShallowWaterEquations2D"}),
+    ("RC_MIKESHE_FEFLOW", {"Penman-Monteih", "LayeredSoilWaterBudget", "DarcyEquation3D"}),
+    ("RC_MIKE11_FEFLOW", {"DarcyEquation3D", "Saint-VenantEquations1D"}),
+])
+def test_published_practices_can_run(k, chain, methods):
+    steps = k.chains[chain]["steps"]
+    assert {s["method"] for s in steps} == methods
+    for s in steps:                                          # each method exists in the software named
+        assert s["software"] in k.facts[s["method"]]["canBeImplementedIn"]
+    verdict = chains.evaluate(k, steps, chains.context(), None, None, k.chains[chain]["coupling"])
+    assert verdict["status"] == "runnable", verdict["reasons"]
+
+
+def test_river_aquifer_workflow_keeps_both_models():
+    """The river model is the point of the workflow: it must not be set aside as optional."""
+    found = workflows(challenge="Drought", outputs=["GroundwaterLevelSeries"], available_variables=["Precipitation"])
+    chain = next(c for c in found if c["id"] == "RC_MIKE11_FEFLOW")
+    assert {s["method"]["id"] for s in chain["steps"]} == {"DarcyEquation3D", "Saint-VenantEquations1D"}
+
+
+def test_smash_is_not_a_curve_number_model(k):
+    assert "SMASH" not in k.facts["SCS-CN"]["canBeImplementedIn"]
+
+
+@pytest.mark.parametrize("area, status, strength", [(None, "fail", "soft"), (20, "pass", "hard"), (5_000, "fail", "hard")])
+def test_rain_on_grid_is_for_small_catchments(area, status, strength):
+    body = {"challenge": "Flood", "outputs": ["FloodExtentMap"], "available_variables": ["Precipitation"]}
+    found = workflows(**body, **({"area_km2": area} if area else {}))
+    for chain in (c for c in found if c["id"] in ("RC_TELEMAC2D_RainOnGrid", "RC_RAS2D_RainOnGrid")):
+        size = rule(chain, "Study_RainOnGridSize")
+        assert (size["status"], size["strength"]) == (status, strength)
+        assert (chain["status"] == "check") == (area == 5_000)
+    # a catchment model on a grid (MIKE SHE) is not concerned
+    assert rule(next(c for c in found if c["id"] == "RC_MIKESHE_MIKEFLOOD"), "Study_RainOnGridSize") is None
+    if area != 20:
+        assert found[0]["id"] not in ("RC_TELEMAC2D_RainOnGrid", "RC_RAS2D_RainOnGrid")
