@@ -1,63 +1,38 @@
 import type { ReactNode } from "react";
 
-// The frame shared by the three entries: a header saying what the entry answers, the numbered
-// pages of its flow, and a bar fixed at the bottom of the screen to move between them. Every
-// entry reads and moves the same way: one page at a time.
+// The frame shared by the entries: the pages of a flow, and a bar fixed at the bottom of the
+// screen to move between them. Every entry reads and moves the same way: one page at a time.
 
-export type Hero = { kicker: string; title: string; lead: string };
-
-// compact: after the first page, one line instead of the full banner (the page needs the room)
-export function EntryHero({ kicker, title, lead, aside, compact = false }: Hero & { aside?: ReactNode; compact?: boolean }) {
-  if (compact) {
-    return (
-      <div className="ehero compact">
-        <div className="ehero-line">
-          <span className="ehero-kicker">{kicker}</span>
-          <span className="ehero-title">{title}</span>
-        </div>
-        {aside && <div className="ehero-aside">{aside}</div>}
-      </div>
-    );
-  }
+// the title of a page that is not a question (the ontology)
+export function PageTitle({ title, lead, aside }: { title: string; lead?: string; aside?: ReactNode }) {
   return (
-    <div className="ehero">
-      <div>
-        <div className="ehero-kicker">{kicker}</div>
-        <h2 className="ehero-title">{title}</h2>
-        <p className="ehero-lead">{lead}</p>
-      </div>
-      {aside && <div className="ehero-aside">{aside}</div>}
+    <div className="ptitle">
+      <h1>{title}</h1>
+      {lead && <p>{lead}</p>}
+      {aside && <span className="ptitle-aside">{aside}</span>}
     </div>
   );
 }
 
 export type PageStep = { title: string; sub?: string };
 
-export function PageSteps({ steps, current, reachable, onGo, note }: {
+export function PageSteps({ steps, current, reachable, onGo }: {
   steps: PageStep[];
   current: number;
   reachable: (index: number) => boolean;   // a page can be opened once the ones before are filled in
   onGo: (index: number) => void;
-  note?: ReactNode;                        // a line under the steps (e.g. what is left for later)
 }) {
   return (
-    <>
-      <ol className="psteps">
-        {steps.map((step, i) => (
-          <li key={step.title}>
-            <button className={`pstep${i === current ? " on" : i < current ? " done" : ""}`}
-                    disabled={!reachable(i)} aria-current={i === current ? "step" : undefined} onClick={() => onGo(i)}>
-              <span className="pstep-n">{i < current ? "✓" : i + 1}</span>
-              <span className="pstep-text">
-                <span className="pstep-title">{step.title}</span>
-                {step.sub && <span className="pstep-sub">{step.sub}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      {note && <p className="psteps-note">{note}</p>}
-    </>
+    <ol className="psteps" aria-label={`Step ${current + 1} of ${steps.length}`}>
+      {steps.map((step, i) => (
+        <li key={step.title}>
+          <button className={i === current ? "on" : i < current ? "done" : ""} title={step.sub}
+                  disabled={!reachable(i)} aria-current={i === current ? "step" : undefined} onClick={() => onGo(i)}>
+            <i aria-hidden="true" />{step.title}
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }
 

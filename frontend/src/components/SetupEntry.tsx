@@ -3,7 +3,7 @@ import { fullSetupRequest } from "../share";
 import Def from "./Def";
 import StudyBridge from "./StudyBridge";
 import type { Go } from "../searchIndex";
-import { EntryHero, PageNav, PageSteps, type Hero } from "./EntryFrame";
+import { PageNav, PageSteps } from "./EntryFrame";
 import type { Ref } from "../api";
 import {
   applyPatch,
@@ -78,9 +78,8 @@ export type SetupState = { step: number; request: SetupRequest; declined?: strin
 
 // initial: a set-up handed over by the Water Challenge entry ("check and adjust this workflow")
 // saved: a study from a link or a draft, where it was left
-export default function SetupEntry({ initial, saved, onState, hero, onGo }: {
+export default function SetupEntry({ initial, saved, onState, onGo }: {
   initial?: SetupRequest | null; saved?: SetupState | null; onState?: (state: SetupState | null, summary: string) => void;
-  hero?: Hero;   // the entry's banner (full on the first page, then one line); none inside a results page
   onGo?: (go: Go) => void;   // continue with this study in another entry
 }) {
   // with a challenge and an objective the diagnosis can start at once; else the study is asked first
@@ -350,14 +349,13 @@ export default function SetupEntry({ initial, saved, onState, hero, onGo }: {
 
   return (
     <>
-    {hero && <EntryHero {...hero} compact={step > 0} />}
     <section className="panel">
       <PageSteps steps={STEPS} current={step} reachable={reachable} onGo={setStep} />
       {error && <p className="error">{error}</p>}
 
       {step === 0 && (
         <>
-          <h2 className="question">What do you already use?</h2>
+          <h1 className="question">What do you already use?</h1>
           <div className="setup-bar">
             <label className="setup-software">
               <span>Software <span className="muted">(optional)</span></span>
@@ -522,7 +520,7 @@ export default function SetupEntry({ initial, saved, onState, hero, onGo }: {
 
       {step === 1 && (
         <>
-          <h2 className="question">What is the study for?</h2>
+          <h1 className="question">What is the study for?</h1>
           <p className="group-note">
             A set-up is always judged for a study. Challenge and objective are required. “!” means your
             set-up needs a change or another method for that choice.
@@ -557,7 +555,7 @@ export default function SetupEntry({ initial, saved, onState, hero, onGo }: {
 
       {step === 2 && (
         <>
-          <h2 className="question">Which of these data do you already have?</h2>
+          <h1 className="question">Which of these data do you already have?</h1>
           <p className="group-note">
             What the set-up needs from outside. Forcing comes from outside the water system (rain,
             temperature); a boundary condition is a flow or level entering the model at its limits;

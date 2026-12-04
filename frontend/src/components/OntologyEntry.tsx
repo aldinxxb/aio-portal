@@ -15,7 +15,7 @@ import {
   type TreeNode,
   type View,
 } from "../ontologyApi";
-import { EntryHero } from "./EntryFrame";
+import { PageTitle } from "./EntryFrame";
 
 // The AIO ontology, presented and browsable like a published ontology page (SAREF4WATR,
 // Widoco): metadata and downloads, an overview of its modules and how they relate, and a
@@ -911,11 +911,10 @@ export default function OntologyEntry({ initial, initialQuery = null }: { initia
 
   return (
     <div className="oentry">
-      <EntryHero
-        kicker="The AIO ontology"
+      <PageTitle
         title={o ? `${o.title} ${o.version ?? ""}` : "AIO ontology"}
         lead={o?.description ?? "The knowledge model behind the portal: water challenges, processes, modelling methods, software and data."}
-        aside={o && <span className="ehero-chip">{o.counts.triples.toLocaleString()} asserted triples</span>}
+        aside={o && <span>{o.counts.triples.toLocaleString()} asserted triples</span>}
       />
       {error && <p className="error">{error}</p>}
 

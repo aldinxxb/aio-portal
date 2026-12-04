@@ -19,7 +19,6 @@ import type { DataItem } from "./dataApi";
 import Credits from "./components/Credits";
 import EntryCards, { type Entry } from "./components/EntryCards";
 import OntologyEntry from "./components/OntologyEntry";
-import { EntryHero } from "./components/EntryFrame";
 import FilterBar from "./components/FilterBar";
 import ExpectedOutputs from "./components/ExpectedOutputs";
 import MethodCard from "./components/MethodCard";
@@ -30,28 +29,17 @@ import SummaryGraph from "./components/SummaryGraph";
 import SetupEntry, { type SetupState } from "./components/SetupEntry";
 import type { SetupRequest } from "./setupApi";
 import Wizard, { type WizardStart } from "./components/Wizard";
-import StartGuide from "./components/StartGuide";
+import Answer from "./components/Answer";
+import Home from "./components/Home";
+import More from "./components/More";
+import { setExpert, useExpert } from "./view";
 import StudyBridge from "./components/StudyBridge";
 import type { Go } from "./searchIndex";
 import WorkflowSection from "./components/WorkflowSection";
 import { CHALLENGE_STEPS, DATA_STEPS, SOFTWARE_STEPS } from "./steps";
 import {
-  addressOf, ago, dropDraft, fullSetupRequest, loadDraft, readAddress, saveDraft, writeAddress, type Draft as SavedDraft,
+  addressOf, ago, dropDraft, fullSetupRequest, isHome, loadDraft, readAddress, saveDraft, writeAddress, type Draft as SavedDraft,
 } from "./share";
-
-// The banners of the two question flows (the data entry and the ontology have their own).
-const HEROES = {
-  software: {
-    kicker: "I have a model",
-    title: "Does your method or software fit your study?",
-    lead: "Describe the set-up you already use and the study it is for: the portal diagnoses it, checks its data and proposes improvements, one page at a time.",
-  },
-  challenge: {
-    kicker: "I have a water problem",
-    title: "Which models and data fit your water issue?",
-    lead: "Answer four questions about your challenge, goal, expected results and data: the portal ranks the workflows that fit, with the data each one still needs.",
-  },
-};
 
 // The Water Challenge results as kept in the address: the answers and how to name them.
 type ChallengeState = { answers: Draft; labels: Record<string, string>; licence?: Licence; software?: string | null; focus?: string | null };
@@ -74,24 +62,21 @@ function toRequest(draft: Draft): RecommendRequest {
 }
 
 export default function App() {
-  // The portal opens where the address says (a shared link, a reload), else on "Start from data".
+  // The portal opens where the address says (a shared link, a reload), else on the start page.
   const start = useRef(readAddress());
-  const [entry, setEntry] = useState<Entry | null>(start.current.entry);
+  const [entry, setEntry] = useState<Entry | null>(isHome() ? null : start.current.entry);   // null: the start page
+  const expert = useExpert();
+  const [editing, setEditing] = useState(false);           // the answers of the study, being changed
   const ontologyTerm = useRef<string | null>(start.current.term);
   // the study an entry starts from: a link, a reload or a resumed draft
   const [saved, setSaved] = useState<unknown | null>(start.current.state);
   // an unfinished study of this entry, offered back when the address holds none
   const [resume, setResume] = useState<SavedDraft | null>(() =>
-    start.current.state || start.current.entry === "ontology" ? null : loadDraft(start.current.entry));
+    isHome() || start.current.state || start.current.entry === "ontology" ? null : loadDraft(start.current.entry));
   const current = useRef<unknown | null>(start.current.state);   // the entry's study, as last reported
   const diagnosisState = useRef<unknown | null>(start.current.diagnosis);   // the open diagnosis, as last reported
   const pushedDiagnosis = useRef(false);                         // opened here (back works) or from a link
   const [copied, setCopied] = useState(false);
-  // "Where do you want to start?": on a first visit (no study in the address), and on demand
-  const [guide, setGuide] = useState<boolean>(() => {
-    if (start.current.state || start.current.entry === "ontology") return false;
-    try { return !localStorage.getItem("aio-guide-seen"); } catch { return false; }
-  });
   const [wizardStart, setWizardStart] = useState<WizardStart | null>(null);   // the challenge questions, partly answered
   const ontologyQuery = useRef<string | null>(null);                            // a search to run in the ontology page
   const [run, setRun] = useState(0);                       // bumped to restart the wizard
@@ -264,6 +249,7 @@ export default function App() {
 
   // Back, forward, or a link opened while the portal is open: follow the address.
   function followAddress() {
+    if (isHome()) { if (entryRef.current) home(false); return; }
     const found = readAddress();
     if (found.entry === "ontology") {
       // the ontology page follows its own terms; from another entry, open it on that term
@@ -358,14 +344,8 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function closeGuide() {
-    setGuide(false);
-    try { localStorage.setItem("aio-guide-seen", "1"); } catch { /* private window */ }
-  }
-
-  // A suggestion of the search or an example of the guide: open its entry already filled in.
+  // A suggestion of the search or an example of the start page: open its entry already filled in.
   function goTo(go: Go) {
-    closeGuide();
     setResume(null);
     if (go.kind === "data") open("data", go.state);
     else if (go.kind === "setup") open("software", go.state);
@@ -382,15 +362,35 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
 
+  // the start page: what was being done stays in its draft
+  function home(push = true) {
+    setResume(null);
+    clear(null);
+    if (push && !isHome()) window.history.pushState(null, "", window.location.pathname + window.location.search);
+    window.scrollTo({ top: 0 });
+  }
+
   // open an entry, empty or on a study (from a link or a draft)
   function open(next: Entry, state: unknown | null) {
-    current.current = state;
-    setWizardStart(null);
+    // from the start page, a history step: the browser's back button returns to it
+    if (!entryRef.current && next !== "ontology") {
+      window.history.pushState(null, "", window.location.pathname + window.location.search + addressOf(next, state));
+    }
     if (next === "ontology") {
       if (!window.location.hash.startsWith("#/ontology")) window.location.hash = "/ontology";
     } else {
       writeAddress(addressOf(next, state));
     }
+    clear(next, state);
+    if (next === "challenge" && state) restoreChallenge(state);
+  }
+
+  // forget the study on screen and show an entry (or the start page)
+  function clear(next: Entry | null, state: unknown | null = null) {
+    current.current = state;
+    entryRef.current = next;
+    setWizardStart(null);
+    setEditing(false);
     setSaved(state);
     pushedDiagnosis.current = false;
     diagnosisState.current = null;
@@ -408,7 +408,6 @@ export default function App() {
     setError(null);
     setLicence(null);
     setChainSoftware(null);
-    if (next === "challenge" && state) restoreChallenge(state);
   }
 
   const text = (id: string) => labels[id] ?? id;
@@ -482,43 +481,29 @@ export default function App() {
 
   return (
     <>
-      {/* one app bar: brand and search on top, the three entries as tabs below */}
-      <header className="header">
-        <div className="header-inner">
-          <img className="logo-img" src="/aio-logo.png" alt="AIO – Agir et Innover pour l'Eau" />
-          <div className="brand">
-            <div className="brand-title">Hydrology Decision Support</div>
-            <div className="brand-sub">Ontology-driven model &amp; open-data recommendation</div>
+      {/* one slim bar: the logo leads to the start page */}
+      <header className="topbar">
+        <div className="topbar-in">
+          <button className="topbar-logo" onClick={() => home()} title="Start page">
+            <img src="/aio-logo.png" alt="AIO – Agir et Innover pour l'Eau: start page" />
+          </button>
+          {entry && <EntryCards selected={entry} onChoose={choose} />}
+          {entry && <SearchBar onGo={goTo} />}
+          <div className="topbar-tools">
+            <button className={entry === "ontology" ? "on" : ""} onClick={() => choose("ontology")}>Ontology</button>
+            <button aria-expanded={catalogue} onClick={() => setCatalogue(!catalogue)}>Open data</button>
+            {entry && <button onClick={copyLink} title="Copy a link to this page as it is now">
+              <span aria-live="polite">{copied ? "Link copied" : "Share"}</span>
+            </button>}
+            <button className="view-switch" role="switch" aria-checked={expert} onClick={() => setExpert(!expert)}
+                    title="Show method names, parameters and how each rule was judged">
+              <i aria-hidden="true" />Expert view
+            </button>
           </div>
-          <SearchBar onGo={goTo} />
         </div>
-        <nav className="header-nav" aria-label="Starting points">
-          <EntryCards selected={entry} onChoose={choose} />
-          <button className="guide-btn" onClick={() => setGuide(true)} title="The three starting points, with examples">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><path d="M12 17h.01" />
-            </svg>
-            Where to start?
-          </button>
-          <button className={`catalogue-btn${catalogue ? " on" : ""}`} aria-expanded={catalogue} onClick={() => setCatalogue(!catalogue)}
-                  title="Search every catalogued dataset, variable or derived parameter">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
-            </svg>
-            Open data<span className="tool-extra"> catalogue</span>
-            {entry === "challenge" && datasets.length > 0 && <span className="catalogue-count" title="datasets for the workflow in focus">{datasets.length}</span>}
-          </button>
-          <button className={`share-btn${copied ? " on" : ""}`} onClick={copyLink}
-                  title="Copy a link to this page as it is now: it opens the same study, for you or a colleague">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
-            </svg>
-            <span aria-live="polite" className={copied ? "" : "tool-label"}>{copied ? "Link copied" : "Copy link"}</span>
-          </button>
-        </nav>
       </header>
 
-      <main className="page">
+      <main className={`page${entry === "ontology" || adjusting ? " wide" : ""}`}>
         {resume && entry && entry !== "ontology" && !adjusting && (
           <div className="resume-bar" role="status">
             <span><strong>Continue where you left off?</strong> <span className="muted">Your last study here, {ago(resume.saved)}: {resume.summary}</span></span>
@@ -529,18 +514,17 @@ export default function App() {
           </div>
         )}
 
+        {!entry && <Home onStart={(next) => { choose(next); setResume(null); }} onGo={goTo} onResume={(which, state) => open(which, state)} />}
+
         {/* left: the entry · right: the open data layer. "Start from data" has its own open data
             page and a large map, so it takes the whole width. */}
         <div className="full">
         <div className="split-main">
-        {/* the banner: inside the flows (full on their first page, then one line); one line on the results */}
-        {entry === "challenge" && !adjusting && answers !== null && <EntryHero {...HEROES.challenge} compact />}
-
         {entry === "ontology" && <OntologyEntry key={`onto-${run}`} initial={ontologyTerm.current} initialQuery={ontologyQuery.current} />}
 
         {/* Modeling Approach: its own flow (set-up, study, data, diagnosis and improvements) */}
         {entry === "software" && (
-          <SetupEntry key={`setup-${run}`} initial={handover} saved={saved as SetupState | null} hero={HEROES.software} onGo={goTo}
+          <SetupEntry key={`setup-${run}`} initial={handover} saved={saved as SetupState | null} onGo={goTo}
                       onState={(state, summary) => report("software", state, summary)} />
         )}
 
@@ -552,8 +536,7 @@ export default function App() {
         )}
 
         {entry === "challenge" && answers === null && (
-          <Wizard key={`${entry}-${run}`} steps={steps.filter((s) => !s.refine)} onFinish={handleFinish} initial={wizardStart}
-                  hero={HEROES.challenge} later={steps.filter((s) => s.refine).map((s) => s.title.toLowerCase())} />
+          <Wizard key={`${entry}-${run}`} steps={steps.filter((s) => !s.refine)} onFinish={handleFinish} initial={wizardStart} />
         )}
 
         {entry === "software" && answers !== null && (
@@ -583,8 +566,7 @@ export default function App() {
         {(entry === "challenge" || entry === "data") && adjusting && (
           <>
             <div className="back-bar">
-              <button className="btn" onClick={leaveDiagnosis}>Back to {entry === "data" ? "your data" : "the recommended workflows"}</button>
-              <span className="muted">Your filters, opened workflows and position are kept.</span>
+              <button className="btn" onClick={leaveDiagnosis}>Back to the results</button>
             </div>
             <SetupEntry key={`adjust-${adjustRun}`} initial={adjusting}
                         saved={diagnosisState.current && (diagnosisState.current as SetupState).request
@@ -595,28 +577,45 @@ export default function App() {
 
         {entry === "challenge" && answers !== null && (
           <div hidden={!!adjusting}>
-          {/* the study (answers and what they require) beside the expected outputs */}
-          <section className="panel study-grid">
-            <div className="study-col">
-              <div className="panel-head">
-                <div>
-                  <h2 className="panel-title">Your study</h2>
-                  <p className="panel-sub">Change or remove an answer here: the workflows below follow.</p>
-                </div>
-              </div>
-              {filters}
-              {loading && <p className="muted">Looking for workflows…</p>}
-              {error && <p className="error">{error}</p>}
-              {result && <RequirementsPanel requirements={result.requirements} excluded={[]} text={text} />}
-              {restart}
-            </div>
-            {result && (
-              <div className="study-col">
-                <ExpectedOutputs result={result} />
-              </div>
-            )}
-          </section>
+          <div className="qbar">
+            <span className="qbar-text">
+              <strong>{text(answers.challenge ?? "")}</strong>
+              {[answers.objective, ...(answers.outputs ?? []), ...(answers.drivers ?? []), ...(answers.available_variables ?? [])]
+                .filter((id): id is string => !!id).map((id) => <span key={id}>{text(id)}</span>)}
+            </span>
+            <button className="link-btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button>
+          </div>
+          {editing && <div className="qbar-edit">{filters}{restart}</div>}
+          {(loading || (result && !chains)) && <p className="muted answer-wait">Looking for the right workflow…</p>}
+          {error && <p className="error">{error}</p>}
 
+          {result && chains && (
+            <Answer key={JSON.stringify([answers, licence, chainSoftware])} chains={chains.chains} onAdjust={adjust}
+                    best={chains.chains.find((c) => c.status === "runnable") ?? null}
+                    outputs={(answers.outputs ?? []).map(text)} />
+          )}
+          {result && chains && (
+            <More title={`Compare all ${chains.chains.length} workflows`} hint="software, licence, side by side" startOpen={chains.chains.length === 0}>
+              <WorkflowSection
+                chains={chains}
+                licence={licence}
+                onLicence={setLicence}
+                software={chainSoftware}
+                onSoftware={setChainSoftware}
+                onAdjust={adjust}
+              />
+            </More>
+          )}
+          {result && chains && (
+            <More title="How the portal got there" hint="your answers, the rules and the map of links">
+              <div className="study-grid">
+                <div className="study-col"><RequirementsPanel requirements={result.requirements} excluded={[]} text={text} /></div>
+                <div className="study-col"><ExpectedOutputs result={result} /></div>
+              </div>
+              <SummaryGraph result={result} chains={chains.chains} focus={focus} onFocus={setFocus}
+                            challenge={text(answers.challenge ?? "")} />
+            </More>
+          )}
           {result && (
             <StudyBridge from="challenge" onGo={goTo} study={{
               challenge: answers.challenge ? { id: answers.challenge, label: text(answers.challenge) } : null,
@@ -624,21 +623,6 @@ export default function App() {
               outputs: (answers.outputs ?? []).map((id) => ({ id, label: text(id) })),
               data: (answers.available_variables ?? []).map((id) => ({ variable: { id, label: text(id) }, step: answers.data_time_step ?? null })),
             }} />
-          )}
-          {result && chains && (
-            <SummaryGraph result={result} chains={chains.chains} focus={focus} onFocus={setFocus}
-                          challenge={text(answers.challenge ?? "")} />
-          )}
-
-          {result && (
-            <WorkflowSection
-              chains={chains}
-              licence={licence}
-              onLicence={setLicence}
-              software={chainSoftware}
-              onSoftware={setChainSoftware}
-              onAdjust={adjust}
-            />
           )}
           </div>
         )}
@@ -648,8 +632,6 @@ export default function App() {
 
       </main>
       <Credits />
-
-      {guide && <StartGuide onStart={(entry) => { closeGuide(); choose(entry); }} onGo={goTo} onClose={closeGuide} />}
 
       {/* the open data catalogue: always one click away, without taking room from the pages */}
       {catalogue && <div className="drawer-backdrop" onClick={() => setCatalogue(false)} />}

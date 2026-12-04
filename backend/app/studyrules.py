@@ -491,6 +491,19 @@ def extra_rules(study) -> list[dict]:
                       " a steady or uniform-flow calculation gives peak levels for one discharge only.",
                       ["workflow"], hydraulics))
 
+    # ---- no heavier than the result needs ----------------------------------------------
+    if outputs:
+        def needed(k, W, s):
+            heavy = [m for m in roles_in(W, "Role_Hydraulics") if W.cost.get(m) == "HighCost"]
+            if any("MapForm" in k.output_forms.get(o, set()) for o in s.outputs):
+                return "unknown", "a map is asked for"
+            if not roles_in(W, "Role_Hydraulics"):
+                return "unknown", "no hydraulic step"
+            return ("fail", names(k, heavy) + " is heavy to run, and no map is asked for") if heavy else                 ("pass", "light enough for the result asked for")
+        found.append(rule("Study_NoHeavierThanNeeded", "no heavier than the result needs", "soft", 0.10,
+                          "A 2D flood model takes hours to run and a fine mesh to build: it is worth it for a flood"
+                          " map, not for a flow at one point.", sorted(outputs), needed))
+
     # ---- intent, scenario, drivers ------------------------------------------------
     if (study.intent == "ImpactAnalysis" or study.scenario == "WhatIfScenario") and study.scenario != "FutureScenario":
         found.append(rule("Study_ImpactPhysical", "physically based method preferred", "soft", 0.10,

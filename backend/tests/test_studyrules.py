@@ -67,7 +67,7 @@ def test_urbanization_impact_needs_the_driver_as_input():
     # "place the change" is a preference: a lumped workflow stays, with a lower fit
     placed = [c["study_fit"]["fit"] for c in runnable if rule(c, "Study_LandChangeDistributed")["status"] == "pass"]
     lumped = [c["study_fit"]["fit"] for c in runnable if rule(c, "Study_LandChangeDistributed")["status"] == "fail"]
-    assert placed and (not lumped or max(lumped) < min(placed))
+    assert placed and (not lumped or max(lumped) < max(placed))      # other rules move the fit too
 
 
 def test_future_climate_without_projections_is_explained():
@@ -419,3 +419,14 @@ def test_rain_on_grid_is_for_small_catchments(area, status, strength):
     assert rule(next(c for c in found if c["id"] == "RC_MIKESHE_MIKEFLOOD"), "Study_RainOnGridSize") is None
     if area != 20:
         assert found[0]["id"] not in ("RC_TELEMAC2D_RainOnGrid", "RC_RAS2D_RainOnGrid")
+
+
+def test_a_hydrograph_does_not_call_for_a_2d_flood_model():
+    """The portal puts one answer forward: it must not be heavier than the result asked for."""
+    found = workflows(challenge="Flood", outputs=["Hydrograph"], available_variables=["Precipitation"])
+    assert found[0]["run_cost"] < 2
+    heavy = next(c for c in found if c["id"] == "RC_SWAT_TELEMAC2D_Inundation")
+    assert rule(heavy, "Study_NoHeavierThanNeeded")["status"] == "fail" and heavy["status"] == "runnable"
+    # for a flood map, the 2D model is the right tool
+    maps = workflows(challenge="Flood", outputs=["FloodExtentMap"], available_variables=["Precipitation"])
+    assert maps[0]["run_cost"] == 2

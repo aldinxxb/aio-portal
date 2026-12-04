@@ -3,7 +3,7 @@ import { loadIndex, suggest, type Go, type Index } from "../searchIndex";
 
 // The header search: a question in plain words, answered by where to go. Each suggestion opens
 // an entry already filled in (see searchIndex.ts). Arrow keys and Enter work as in a list.
-export default function SearchBar({ onGo }: { onGo: (go: Go) => void }) {
+export default function SearchBar({ onGo, big = false }: { onGo: (go: Go) => void; big?: boolean }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState<Index | null>(null);
@@ -41,14 +41,14 @@ export default function SearchBar({ onGo }: { onGo: (go: Go) => void }) {
 
   const showList = open && text.trim().length >= 2;
   return (
-    <form className="search" ref={box} role="search" onSubmit={(e) => { e.preventDefault(); go(active); }}>
+    <form className={`search${big ? " big" : ""}`} ref={box} role="search" onSubmit={(e) => { e.preventDefault(); go(active); }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
         <path d="M20 20l-3.5-3.5" />
       </svg>
       <input type="search" value={text} role="combobox" aria-expanded={showList} aria-autocomplete="list" aria-controls="search-list"
              aria-label="Ask where to start: a water problem, an output, your data or a model"
-             placeholder="e.g. flood hazard map with my rainfall data, or HEC-HMS"
+             placeholder={big ? "Try “flood hazard map”, “low flows” or “HEC-HMS”" : "Search"}
              onFocus={() => { warm(); setOpen(true); }} onChange={(e) => { setText(e.target.value); setActive(0); setOpen(true); warm(); }} onKeyDown={onKey} />
       <button className="search-btn" type="submit" disabled={!found.length}>Search</button>
       {showList && (

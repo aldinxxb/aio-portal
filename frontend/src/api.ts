@@ -438,6 +438,7 @@ export type Chain = {
   initial_conditions: Ref[];
   calibration: { needed: boolean; ok: boolean; against: Ref[] };
   temporal_modes: Ref[];
+  run_cost: number;                // run time of its heaviest step: 0 light, 1 moderate, 2 heavy
   // how well it fits the whole study (goal, scenario, water body, area, data): each rule with its why
   study_fit?: { fit: number | null; rules: StudyRule[] } | null;
 };

@@ -526,6 +526,9 @@ def method_detail(k, method: str, verdict: dict | None, ctx: SimpleNamespace) ->
     }
 
 
+RUN_COST = {"LowCost": 0, "MediumCost": 1, "HighCost": 2}
+
+
 def present(k, chain: dict, verdict: dict, ctx: SimpleNamespace) -> dict:
     """One chain as the portal shows it. chain: {id, label, kind, template, coupling, note, steps}."""
     software_of = {}
@@ -585,6 +588,9 @@ def present(k, chain: dict, verdict: dict, ctx: SimpleNamespace) -> dict:
         "initial_conditions": verdict["initial_conditions"],
         "calibration": verdict["calibration"],
         "temporal_modes": [ref(k, m) for m in verdict["modes"]],
+        # run time of its heaviest step: 0 light, 1 moderate, 2 heavy
+        "run_cost": max((RUN_COST.get(c, 0) for m in verdict["methods"] for c in get(k, m, "hasComputationalCost")),
+                        default=0),
         # how well the workflow fits the whole study: every rule with one line of why
         "study_fit": None if not verdict.get("study") else {
             "fit": verdict["study"]["fit"],

@@ -1,5 +1,5 @@
-// The four starting points of the portal, named after the user's situation (shared by the
-// app bar tabs and the start guide).
+// The starting points of the portal, named after the user's situation (shared by the top bar
+// and the start page).
 import type { ReactNode } from "react";
 import type { Entry } from "./components/EntryCards";
 
@@ -15,11 +15,23 @@ const icon = {
 } as const;
 
 // Each starting point is named after the user's situation, not after the portal's internals.
-export const CARDS: { id: Entry; title: string; text: string; icon: ReactNode }[] = [
+export const CARDS: { id: Entry; title: string; short: string; text: string; icon: ReactNode }[] = [
+  {
+    id: "challenge",
+    title: "I have a water problem",
+    short: "Problem",
+    text: "Find the right model",
+    icon: (
+      <svg {...icon}>
+        <path d="M3 9c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-1M3 16c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-1" />
+      </svg>
+    ),
+  },
   {
     id: "data",
     title: "I have data",
-    text: "What can I do with it, here?",
+    short: "Data",
+    text: "See what it allows",
     icon: (
       <svg {...icon}>
         <ellipse cx="12" cy="5" rx="8" ry="3" />
@@ -31,7 +43,8 @@ export const CARDS: { id: Entry; title: string; text: string; icon: ReactNode }[
   {
     id: "software",
     title: "I have a model",
-    text: "Does my method or software fit my study?",
+    short: "Model",
+    text: "Check that it fits",
     icon: (
       <svg {...icon}>
         <circle cx="6" cy="12" r="2.5" />
@@ -42,19 +55,10 @@ export const CARDS: { id: Entry; title: string; text: string; icon: ReactNode }[
     ),
   },
   {
-    id: "challenge",
-    title: "I have a water problem",
-    text: "Which models and data fit it?",
-    icon: (
-      <svg {...icon}>
-        <path d="M3 9c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-1M3 16c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-1" />
-      </svg>
-    ),
-  },
-  {
     id: "ontology",
     title: "Explore the ontology",
-    text: "The knowledge model behind the portal",
+    short: "Ontology",
+    text: "The knowledge behind the portal",
     icon: (
       <svg {...icon}>
         <circle cx="12" cy="5" r="2.2" />

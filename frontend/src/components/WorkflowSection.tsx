@@ -30,15 +30,8 @@ export default function WorkflowSection({ chains, licence, onLicence, software, 
 
   return (
     <>
-      <section className="panel">
+      <section>
         <div className="panel-head">
-          <div>
-            <h2 className="panel-title">Recommended workflows</h2>
-            <p className="panel-sub">
-              Combinations of methods that answer your challenge together. Open one, then click a
-              step to see its inputs, parameters and outputs.
-            </p>
-          </div>
           <label className="compare-mode">
             Your software
             <select className="select" value={software ?? ""} onChange={(e) => onSoftware(e.target.value || null)}>
@@ -76,7 +69,7 @@ export default function WorkflowSection({ chains, licence, onLicence, software, 
         )}
 
         <div className="flow-groups">
-          <WorkflowList chains={found} bestId={best?.id ?? null} why={best ? whyBest(best, found) : []} onAdjust={onAdjust} />
+          <WorkflowList openFirst={false} chains={found} bestId={best?.id ?? null} why={best ? whyBest(best, found) : []} onAdjust={onAdjust} />
         </div>
       </section>
 

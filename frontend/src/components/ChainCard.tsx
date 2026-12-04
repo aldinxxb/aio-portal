@@ -1,5 +1,7 @@
 import type { Chain, ChainStep, DataState, Ref , Module } from "../api";
 import Def from "./Def";
+import { does } from "../plain";
+import { useExpert } from "../view";
 
 const name = (item: Ref) => item.label ?? item.id;
 const names = (items: Ref[]) => items.map(name).join(", ");
@@ -59,14 +61,15 @@ export function ModuleLine({ module }: { module: Module }) {
 
 function Step({ step }: { step: ChainStep }) {
   const d = step.detail;
+  const expert = useExpert();
   return (
     <details className={`chain-step${step.issue ? " has-issue" : ""}`}>
       <summary>
         <span className="chain-order">{step.order}</span>
-        <span className="chain-method">{name(step.method)}</span>
-        <span className="chain-role">{names(step.roles)}</span>
+        <span className="chain-method">{expert ? name(step.method) : does(step.roles)}</span>
+        <span className="chain-role">{expert ? names(step.roles) : name(step.method)}</span>
         {step.software && <span className="tag tag-info">{name(step.software)}</span>}
-        {step.module && (
+        {expert && step.module && (
           <span className="module-chip" title={step.module.name ?? ""}>
             ⏱ {step.module.time_step} · ▦ {step.module.resolution}
           </span>
@@ -136,6 +139,37 @@ const NATURES: { id: "forcing" | "boundary" | "static"; title: string }[] = [
   { id: "static", title: "Static description" },
 ];
 
+// How the workflow was judged for this study: what it does not meet first.
+export function FitList({ chain }: { chain: Chain }) {
+  const expert = useExpert();
+  const rules = [...(chain.study_fit?.rules ?? [])].sort((a, b) =>
+    (a.status === "pass" ? 2 : a.strength === "hard" ? 0 : 1) - (b.status === "pass" ? 2 : b.strength === "hard" ? 0 : 1));
+  if (!rules.length) return null;
+  return (
+    <div className="wf-fit">
+      <h4 className="wf-sub">How it fits your study</h4>
+      <ul className="wf-fit-list">
+        {rules.map((r) => (
+          <li key={r.id} className={r.status} title={r.rationale ?? undefined}>
+            <span className="wf-fit-mark" aria-label={r.status === "pass" ? "met" : "not met"}>{r.status === "pass" ? "✓" : r.strength === "hard" ? "✗" : "△"}</span>
+            <span>
+              <span className="wf-fit-label">{r.label ?? r.id}</span>
+              <span className="muted"> · {expert || r.status === "fail" ? r.detail : r.rationale ?? r.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// The data to bring, by what the user has to do about it (simple view).
+const TODO: { state: DataState; title: string }[] = [
+  { state: "have", title: "You have" },
+  { state: "open_data", title: "Get as open data" },
+  { state: "missing", title: "Find yourself" },
+];
+
 // One recommended workflow. Closed: its name, software, verdict and two small meters
 // (processes covered, data available). Open: the essential steps on the left, what the
 // workflow needs and gives on the right, the optional components, then the action.
@@ -145,9 +179,6 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
   const total = chain.inputs.length;
   const reachable = count("have") + count("open_data");
   const fit = chain.study_fit?.fit ?? null;
-  // unmet first (hard, then soft), then what it meets
-  const fitRules = [...(chain.study_fit?.rules ?? [])].sort((a, b) =>
-    (a.status === "pass" ? 2 : a.strength === "hard" ? 0 : 1) - (b.status === "pass" ? 2 : b.strength === "hard" ? 0 : 1));
 
   return (
     <details className={`chain wf ${runnable ? "is-direct" : "is-complement"}${best ? " is-best" : ""}`} open={open}>
@@ -181,7 +212,7 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
             {chain.kind === "reference" ? <Def k="standard">standard practice</Def> : <Def k="generated">possible combination</Def>}
           </span>
         </div>
-        <div className="wf-meters">
+        <div className="wf-meters expert-only">
           {chain.coverage !== null && (
             <span className="wf-meter" title="Share of the main processes of the challenge it models">
               <span className="wf-meter-label">processes</span>
@@ -204,100 +235,102 @@ export default function ChainCard({ chain, open, onAdjust, best, compare }: Card
         </div>
       </summary>
 
-      <div className="chain-body">
-        {(chain.note || chain.reasons.length > 0) && (
-          <div className="wf-notes">
-            {chain.note && <p className="result-note">{chain.note}</p>}
-            {chain.reasons.map((reason) => <p key={reason} className="error">{reason}</p>)}
-          </div>
-        )}
-
-        {fitRules.length > 0 && (
-          <div className="wf-fit">
-            <h4 className="wf-sub">How it fits your study <span className="muted">· hover a line for the reason</span></h4>
-            <ul className="wf-fit-list">
-              {fitRules.map((r) => (
-                <li key={r.id} className={r.status} title={r.rationale ?? undefined}>
-                  <span className="wf-fit-mark" aria-label={r.status === "pass" ? "met" : "not met"}>{r.status === "pass" ? "✓" : r.strength === "hard" ? "✗" : "△"}</span>
-                  <span className="wf-fit-label">{r.label ?? r.id}</span>
-                  <span className="muted"> · {r.detail}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="wf-grid">
-          <section>
-            <h4 className="wf-sub">Essential steps <span className="muted">· click one for its inputs, parameters, outputs and module</span></h4>
-            <div className="chain-steps">
-              {chain.steps.map((step) => <Step key={step.method.id} step={step} />)}
-            </div>
-            {chain.optional_steps.length > 0 && (
-              <div className="optional-steps">
-                <div className="optional-title">
-                  Optional components <span className="muted">· left out at first, their effect can be neglected</span>
-                </div>
-                {chain.optional_steps.map((o) => (
-                  <div key={o.method.id} className="optional-row">
-                    <span className="flow-chip flow-optional">＋ {name(o.method)}</span>
-                    <span className="muted">as {names(o.roles)}{o.software ? ` · ${name(o.software)}` : ""}</span>
-                    <span>{o.adds_processes.length > 0 ? <>adds <strong>{names(o.adds_processes)}</strong></> : "refines a process already modelled"}</span>
-                    {o.module && <span className="module-chip">⏱ {o.module.time_step} · ▦ {o.module.resolution}</span>}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section>
-            <h4 className="wf-sub">What it needs</h4>
-            <div className="wf-counts">
-              <span className="pill pill-hit">✓ {count("have")} you have</span>
-              <span className="pill pill-open">◎ {count("open_data")} <Def k="opendata">open data</Def></span>
-              <span className={`pill${count("missing") ? " pill-warn" : ""}`}>⚠ {count("missing")} without a source</span>
-            </div>
-            <dl className="facts">
-              {NATURES.map((n) => {
-                const items = chain.inputs.filter((i) => (i.nature ?? (i.kind === "parameter" ? "static" : "forcing")) === n.id);
-                return items.length ? (
-                  <Row key={n.id} title={<Def k={n.id}>{n.title}</Def>}>{items.map((i) => <StatePill key={i.id} item={i} />)}</Row>
-                ) : null;
-              })}
-              {chain.inputs.length === 0 && <Row title="Inputs"><span className="muted">nothing to bring</span></Row>}
-              {chain.initial_conditions.length > 0 && (
-                <Row title={<Def k="initial" />}>
-                  {plain(chain.initial_conditions)}
-                  <span className="muted">warm-up run or observed snapshot</span>
-                </Row>
-              )}
-              {chain.calibration.needed && (
-                <Row title={<Def k="calibration" />}>
-                  <span className={chain.calibration.ok ? "reason-pass" : "reason-fail"}>
-                    {chain.calibration.ok ? "✓ measured data exists for " : "✗ no measured data for "}
-                    {names(chain.calibration.against)}
-                  </span>
-                </Row>
-              )}
-            </dl>
-            <h4 className="wf-sub">What it gives</h4>
-            <dl className="facts">
-              <Row title="Delivers">{plain(chain.delivers)}</Row>
-              <Row title="Processes">{plain(chain.covers)}</Row>
-            </dl>
-          </section>
-        </div>
-
-        {onAdjust && (
-          <div className="wf-action">
-            <button className="btn btn-primary" onClick={() => onAdjust(chain)}>Check this workflow for my study</button>
-            <span className="muted">
-              How well it fits, what is missing, and the parts you can change, add or leave out.
-              Back brings you here again.
-            </span>
-          </div>
-        )}
-      </div>
+      <ChainDetails chain={chain} onAdjust={onAdjust} />
     </details>
+  );
+}
+
+// What a workflow is made of and what it needs: its steps on the left, its data on the right.
+export function ChainDetails({ chain, onAdjust, withFit = true }: {
+  chain: Chain; onAdjust?: (chain: Chain) => void; withFit?: boolean;
+}) {
+  const expert = useExpert();
+  const count = (state: DataState) => chain.inputs.filter((i) => i.state === state).length;
+  return (
+    <div className="chain-body">
+      {(chain.note || chain.reasons.length > 0) && (
+        <div className="wf-notes">
+          {chain.note && <p className="result-note">{chain.note}</p>}
+          {chain.reasons.map((reason) => <p key={reason} className="error">{reason}</p>)}
+        </div>
+      )}
+
+      {withFit && <FitList chain={chain} />}
+
+      <div className="wf-grid">
+        <section>
+          <h4 className="wf-sub">{expert ? "Essential steps" : "The steps"}</h4>
+          <div className="chain-steps">
+            {chain.steps.map((step) => <Step key={step.method.id} step={step} />)}
+          </div>
+          {expert && chain.optional_steps.length > 0 && (
+            <div className="optional-steps">
+              <div className="optional-title">
+                Optional components <span className="muted">· left out at first, their effect can be neglected</span>
+              </div>
+              {chain.optional_steps.map((o) => (
+                <div key={o.method.id} className="optional-row">
+                  <span className="flow-chip flow-optional">＋ {name(o.method)}</span>
+                  <span className="muted">as {names(o.roles)}{o.software ? ` · ${name(o.software)}` : ""}</span>
+                  <span>{o.adds_processes.length > 0 ? <>adds <strong>{names(o.adds_processes)}</strong></> : "refines a process already modelled"}</span>
+                  {o.module && <span className="module-chip">⏱ {o.module.time_step} · ▦ {o.module.resolution}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h4 className="wf-sub">{expert ? "What it needs" : "The data"}</h4>
+          {!expert && (
+            <dl className="facts">
+              {TODO.map((t) => {
+                const items = chain.inputs.filter((i) => i.state === t.state);
+                return items.length ? <Row key={t.state} title={t.title}>{items.map((i) => <StatePill key={i.id} item={i} />)}</Row> : null;
+              })}
+            </dl>
+          )}
+          <div className="wf-counts expert-only">
+            <span className="pill pill-hit">✓ {count("have")} you have</span>
+            <span className="pill pill-open">◎ {count("open_data")} <Def k="opendata">open data</Def></span>
+            <span className={`pill${count("missing") ? " pill-warn" : ""}`}>⚠ {count("missing")} without a source</span>
+          </div>
+          <dl className="facts expert-only">
+            {NATURES.map((n) => {
+              const items = chain.inputs.filter((i) => (i.nature ?? (i.kind === "parameter" ? "static" : "forcing")) === n.id);
+              return items.length ? (
+                <Row key={n.id} title={<Def k={n.id}>{n.title}</Def>}>{items.map((i) => <StatePill key={i.id} item={i} />)}</Row>
+              ) : null;
+            })}
+            {chain.inputs.length === 0 && <Row title="Inputs"><span className="muted">nothing to bring</span></Row>}
+            {chain.initial_conditions.length > 0 && (
+              <Row title={<Def k="initial" />}>
+                {plain(chain.initial_conditions)}
+                <span className="muted">warm-up run or observed snapshot</span>
+              </Row>
+            )}
+            {chain.calibration.needed && (
+              <Row title={<Def k="calibration" />}>
+                <span className={chain.calibration.ok ? "reason-pass" : "reason-fail"}>
+                  {chain.calibration.ok ? "✓ measured data exists for " : "✗ no measured data for "}
+                  {names(chain.calibration.against)}
+                </span>
+              </Row>
+            )}
+          </dl>
+          <h4 className="wf-sub expert-only">What it gives</h4>
+          <dl className="facts expert-only">
+            <Row title="Delivers">{plain(chain.delivers)}</Row>
+            <Row title="Processes">{plain(chain.covers)}</Row>
+          </dl>
+        </section>
+      </div>
+
+      {onAdjust && (
+        <div className="wf-action">
+          <button className="btn" onClick={() => onAdjust(chain)}>Check and adapt it to my study</button>
+        </div>
+      )}
+    </div>
   );
 }

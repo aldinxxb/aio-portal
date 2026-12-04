@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getOptions, type Draft, type Option } from "../api";
 import type { Step } from "../steps";
 import OptionButton from "./OptionButton";
-import { EntryHero, PageNav, PageSteps, type Hero } from "./EntryFrame";
+import { PageNav, PageSteps } from "./EntryFrame";
 
 // A start from the search or an example: answers already given (asked no more), and choices
 // ticked in advance on a later question (the user still confirms them there).
@@ -12,13 +12,11 @@ type Props = {
   steps: Step[];                                                // the questions to ask, in order
   onFinish: (draft: Draft, labels: Record<string, string>) => void; // final answers + id -> label
   initial?: WizardStart | null;
-  hero?: Hero;                        // the entry's banner (full on the first question, then one line)
-  later?: string[];                   // the questions left for "Refine" on the results page
 };
 
 const asList = (value: unknown): string[] => (value === undefined || value === null ? [] : Array.isArray(value) ? value : [String(value)]);
 
-export default function Wizard({ steps, onFinish, initial, hero, later = [] }: Props) {
+export default function Wizard({ steps, onFinish, initial }: Props) {
   // the first question not answered yet
   const [stepIndex, setStepIndex] = useState(() => {
     if (!initial) return 0;
@@ -129,18 +127,15 @@ export default function Wizard({ steps, onFinish, initial, hero, later = [] }: P
   }
 
   return (
-    <>
-    {hero && <EntryHero {...hero} compact={stepIndex > 0} />}
-    <section className="panel">
+    <section className="panel flow-page">
       <PageSteps
         steps={steps.map((s) => ({ title: s.title, sub: s.sub }))}
         current={stepIndex}
         reachable={(i) => i <= stepIndex}
         onGo={goTo}
-        note={later.length ? <>{steps.length} questions, then the workflows. {later.join(", ").replace(/^./, (c) => c.toUpperCase())}: add them on the results page with <strong>Refine</strong>, if you need them.</> : undefined}
       />
 
-      <h2 className="question">{step.question}</h2>
+      <h1 className="question">{step.question}</h1>
 
       {loading && <p className="muted">Loading options…</p>}
       {error && <p className="error">{error}</p>}
@@ -170,6 +165,5 @@ export default function Wizard({ steps, onFinish, initial, hero, later = [] }: P
         note={!step.multiple && !step.optional ? "choose one to go on" : step.multiple ? (selected.length ? `${selected.length} chosen` : "optional") : undefined}
       />
     </section>
-    </>
   );
 }

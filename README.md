@@ -51,6 +51,15 @@ docker compose up --build
 
 The API and GraphDB answer on this PC only; the portal is open to the network.
 
+### Two interfaces
+
+- `main` (from v0.11.0): the simplified interface. One recommendation first, the rest on request;
+  the **Expert view** switch in the top bar shows method names, parameters and rule details.
+- `classic-interface` (v0.10.0): the previous interface, kept as it was.
+
+To go back to the previous one: `git checkout classic-interface`, then `docker compose up --build`.
+`git checkout main` returns to the new one.
+
 ### Sharing it in a workshop
 
 Colleagues on the same network open `http://<your-PC-address>:8080` in their browser, with

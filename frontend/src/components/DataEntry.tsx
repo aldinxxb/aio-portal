@@ -20,7 +20,9 @@ import {
 } from "../dataApi";
 import WorkflowList from "./WorkflowList";
 import { whyBest } from "../workflowRank";
-import { EntryHero, PageNav, PageSteps } from "./EntryFrame";
+import Answer from "./Answer";
+import More from "./More";
+import { PageNav, PageSteps } from "./EntryFrame";
 import FranceMap, { boundsOf, type Bounds } from "./FranceMap";
 import { fullDataItems } from "../share";
 import Def from "./Def";
@@ -417,13 +419,6 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
 
   return (
     <div className="dentry">
-      <EntryHero
-        kicker="I have data"
-        title="What can you do with your data, here?"
-        lead="Choose where you work and tell what data you have: the portal finds the open data covering your area, the role of each dataset, what it makes possible and what to add next."
-        aside={area ? <span className="ehero-chip">📍 {area.name}</span> : undefined}
-        compact={page > 0}
-      />
       <PageSteps steps={PAGES} current={page} reachable={reachable} onGo={go} />
 
       {/* ================= 1. study area ================= */}
@@ -431,11 +426,11 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
         <section className="dpage">
           <div className="dpage-head dpage-head-row">
             <div>
-              <h3>{region ? "Refine with the watersheds of your area" : "Choose your study area"}</h3>
+              <h1>{region ? "All of it, or some watersheds?" : "Where is your study?"}</h1>
               <p className="muted">
                 {region
-                  ? "Topographic watersheds (bassins versants, BD Topage) inside your area. Click one or several to study them only, or keep the whole area."
-                  : "Pick the kind of area, then click it on the map or in the list."}
+                  ? "Click one or several watersheds, or go on with the whole area."
+                  : "Click an area on the map or in the list."}
               </p>
             </div>
             {!region && (
@@ -529,13 +524,13 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
       {page === 1 && area && (
         <section className="dpage">
           <div className="dpage-head">
-            <h3>Your data and the open data of {area.name}</h3>
-            <p className="muted">Declare what you have; the portal lists the open datasets covering your area and the role each piece of data plays.</p>
+            <h1>Your data in {area.name}</h1>
+            <p className="muted">No data of your own? Go on: open data is enough to start.</p>
           </div>
           <div className="data-grid">
             <div className="data-col">
               <div className="dcard">
-                <div className="dcard-head"><span className="who who-you">What you have</span><h4>Declare your data in hand</h4></div>
+                <div className="dcard-head"><h4>What data do you have?</h4></div>
                 <div className={`declare${isStatic ? " is-static" : ""}`}>
                   <div className="dfield dfield-var"><span>Variable</span>
                   <VariablePicker variables={variables} taken={data.map((d) => d.variable)} value={item.variable} onPick={pickVariable} /></div>
@@ -580,8 +575,8 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
                 </div>
               </div>
 
-              <div className="dcard">
-                <div className="dcard-head"><span className="who who-sys">Worked out for you</span><h4>Role of your data</h4></div>
+              <div className="dcard expert-only">
+                <div className="dcard-head"><h4>Role of your data</h4></div>
                 {data.length === 0 ? (
                   <div className="empty-hint">
                     <strong>Nothing declared yet.</strong>
@@ -614,7 +609,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
             </div>
 
             <div className="dcard">
-              <div className="dcard-head"><span className="who who-sys">Found for you</span><h4>Open data covering your area</h4></div>
+              <div className="dcard-head"><h4>Open data covering your area</h4></div>
               {!result && <p className="muted">Looking in the catalogue…</p>}
               {result && (
                 <>
@@ -661,8 +656,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
       {page === 2 && area && (
         <section className="dpage">
           <div className="dpage-head">
-            <h3>What your data enables, and what you want from it</h3>
-            <p className="muted">Each challenge shows how many workflows can run with your data and the open data of {area.name}. Pick one, then the objective and the expected output.</p>
+            <h1>What do you want to find out?</h1>
           </div>
 
           <div className="goal-step">
@@ -793,7 +787,11 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
 
           {!result?.workflows && <p className="muted">Looking for workflows…</p>}
           {result?.workflows && (
-            <>
+            <Answer chains={flow} best={bestChain} outputs={(result?.outputs ?? []).filter((o) => outputs.includes(o.id)).map(name)}
+                    onAdjust={(chain) => onAdjust(chain, { challenge: challenge!, objective, outputs, data })} />
+          )}
+          {result?.workflows && (
+            <More title={`Compare all ${flow.length} workflows`} hint="and datasets to add" startOpen={!bestChain}>
               <div className="level-tiles" role="tablist">
                 {LEVELS.map((l) => (
                   <button key={l.id} role="tab" aria-selected={openLevel === l.id}
@@ -859,12 +857,12 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
                           : "Every workflow can run here."}
                       </p>
                     )}
-                    <WorkflowList chains={items} bestId={bestChain?.id ?? null} why={bestWhy}
+                    <WorkflowList openFirst={false} chains={items} bestId={bestChain?.id ?? null} why={bestWhy}
                                   onAdjust={(chain) => onAdjust(chain, { challenge: challenge!, objective, outputs, data })} />
                   </div>
                 );
               })}
-            </>
+            </More>
           )}
           {onGo && region && (
             <StudyBridge from="data" onGo={onGo} study={{

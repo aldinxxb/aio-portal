@@ -30,13 +30,13 @@ export default function OptionButton({
         {option.suggested && (
           <span className="opt-star" title="Suggested by the ontology">★</span>
         )}
-        <span className="count" title={`${option.count} ${countOf}`}>
+        <span className="count expert-only" title={`${option.count} ${countOf}`}>
           {option.count}<span className="count-unit"> {unitOf(countOf, option.count)}</span>
         </span>
       </button>
       {option.hint && <div className="opt-hint">{option.hint}</div>}
       {option.related.length > 0 && (
-        <div className="opt-related">
+        <div className="opt-related expert-only">
           {relatedTitle}: {option.related.map((r) => r.label ?? r.id).join(", ")}
         </div>
       )}

@@ -58,6 +58,9 @@ export function decode<T>(text: string | null): T | null {
 
 // ---- the address ------------------------------------------------------------------------
 
+// nothing in the address: the start page
+export const isHome = (hash = window.location.hash) => hash === "" || hash === "#" || hash === "#/";
+
 export function readAddress(hash = window.location.hash): Shared {
   const onto = hash.match(/^#\/ontology\/?(.*)$/);
   if (onto) return { entry: "ontology", state: null, diagnosis: null, term: onto[1] ? decodeURIComponent(onto[1]) : null };
