@@ -10,7 +10,7 @@ const FRANCE: Bounds = [-5.3, 41.25, 9.7, 51.2];
 const MAX_ZOOM = 16;
 
 // soft tints of the AIO logo colours (blue, sand, green), so neighbours are told apart
-const PALETTE = ["#dbe8f6", "#f8e7c9", "#dcefd8", "#c9dcf0", "#f3dcb4", "#cbe5c6", "#e8f1fa", "#fbf0dc", "#e6f3e3", "#d4e3f3"];
+const PALETTE = ["#b5d3ec", "#f0dcae", "#c6dfb9", "#98c1e2", "#e8cb92", "#aed19f", "#cfe3f3", "#f5e7c8", "#d9eacf", "#a9cbe6"];
 
 function projection(bounds: Bounds, width: number) {
   const [lon0, lat0, lon1, lat1] = bounds;
@@ -19,10 +19,22 @@ function projection(bounds: Bounds, width: number) {
   const height = Math.round((lat1 - lat0) * k);
   const x = (lon: number) => (lon - lon0) * scaleX * k;
   const y = (lat: number) => (lat1 - lat) * k;
-  const path = (feature: AreaFeature) =>
-    feature.geometry.coordinates
-      .map((polygon) => polygon.map((ring) => "M" + ring.map(([lon, lat]) => `${x(lon).toFixed(1)},${y(lat).toFixed(1)}`).join("L") + "Z").join(""))
-      .join("");
+  // One string per area, built in a single pass. A point closer than a third of a map unit to the
+  // last one kept is skipped: invisible at any zoom, and fewer points for the browser to draw.
+  const path = (feature: AreaFeature) => {
+    let d = "";
+    for (const polygon of feature.geometry.coordinates) for (const ring of polygon) {
+      let px = NaN, py = NaN, kept = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const sx = x(ring[i][0]), sy = y(ring[i][1]);
+        if (i > 0 && i < ring.length - 1 && Math.abs(sx - px) < .33 && Math.abs(sy - py) < .33) continue;
+        d += (kept++ ? "L" : "M") + Math.round(sx * 10) / 10 + "," + Math.round(sy * 10) / 10;
+        px = sx; py = sy;
+      }
+      d += "Z";
+    }
+    return d;
+  };
   return { height, path };
 }
 
@@ -68,6 +80,22 @@ export default function FranceMap({ features, selected, onSelect, bounds = FRANC
     [features, path],
   );
   const chosen = paths.filter((p) => selected.includes(p.feature.properties.id));
+  // The areas are built once per map and choice: hovering, zooming and dragging do not rebuild
+  // them (a basin can hold 800 watersheds). One listener on the group serves them all.
+  const picked = selected.join("|");
+  const areas = useMemo(() => (
+    <g onMouseOver={(e) => { const i = (e.target as Element).getAttribute("data-i"); if (i !== null) setHover(paths[+i].feature); }}
+       onMouseOut={(e) => { if ((e.target as Element).hasAttribute("data-i")) setHover(null); }}
+       onClick={(e) => { const i = (e.target as Element).getAttribute("data-i"); if (i !== null) pickRef.current(paths[+i].feature); }}>
+      {paths.map(({ feature, d }, index) => (
+        <path key={feature.properties.id} d={d} data-i={index} style={{ "--fill": PALETTE[index % PALETTE.length] } as React.CSSProperties}
+              vectorEffect="non-scaling-stroke" className={`fmap-area${selected.includes(feature.properties.id) ? " on" : ""}`}>
+          <title>{feature.properties.name}</title>
+        </path>
+      ))}
+    </g>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [paths, picked]);
   const outlinePath = useMemo(() => (outline ? path(outline) : null), [outline, path]);
   const shown = hover ?? (chosen.length === 1 ? chosen[0].feature : null);
   const zoom = width / view.w;
@@ -137,6 +165,8 @@ export default function FranceMap({ features, selected, onSelect, bounds = FRANC
     if (moved.current) return;          // the end of a drag, not a click
     onSelect(feature);
   }
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
 
   return (
     <div className={`fmap${fine ? " fmap-fine" : ""}${zoomable ? " fmap-zoomable" : ""}`}>
@@ -144,18 +174,7 @@ export default function FranceMap({ features, selected, onSelect, bounds = FRANC
            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp}
            style={{ aspectRatio: `${width} / ${height}` }}>
         <rect width={width} height={height} rx={14} className="fmap-sea" />
-        {paths.map(({ feature, d }, index) => {
-          const id = feature.properties.id;
-          return (
-            <path key={id} d={d} style={{ "--fill": PALETTE[index % PALETTE.length] } as React.CSSProperties}
-                  vectorEffect="non-scaling-stroke"
-                  className={`fmap-area${selected.includes(id) ? " on" : ""}${hover?.properties.id === id ? " hover" : ""}`}
-                  onMouseEnter={() => setHover(feature)} onMouseLeave={() => setHover(null)}
-                  onClick={() => pick(feature)}>
-              <title>{feature.properties.name}</title>
-            </path>
-          );
-        })}
+        {areas}
         {outlinePath && <path d={outlinePath} className="fmap-outline" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
         {/* the chosen areas drawn again on top, so their outline is never hidden */}
         {chosen.map(({ feature, d }) => (

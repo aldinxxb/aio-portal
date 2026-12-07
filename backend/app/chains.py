@@ -803,7 +803,12 @@ def recommend(k, challenge: str, outputs: list[str], ctx: SimpleNamespace,
             templates = some
             note = "No single workflow delivers all the outputs you chose: these deliver some of them."
         else:
-            note = "No workflow of this challenge delivers the outputs you chose: showing all workflows."
+            # usual for another problem (sediment in a flood study): those workflows compute it
+            templates = [t for t in k.templates.values() if set(outputs) & t["delivers"]]
+            note = "These workflows come from other water problems: they give the result you chose."
+            if not templates:
+                templates = serving
+                note = "No workflow delivers the outputs you chose: showing all workflows of this challenge."
 
     def delivers(template: dict, produced: set[str], methods: list[str] | None = None) -> bool:
         """Does the chain compute every variable behind the chosen outputs its template delivers?

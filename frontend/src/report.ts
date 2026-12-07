@@ -198,7 +198,7 @@ export function reportMarkdown(result: Improvement, ctx: ReportContext): string 
   const out: string[] = [
     `# ${r.title}`, "", `**Workflow:** ${r.subtitle}  `,
     `**Fit:** ${r.verdict.score}/100 (${r.verdict.label}). ${r.verdict.message}  `,
-    `**Generated:** ${new Date().toLocaleString()} by the AIO Hydrology Decision Support portal  `,
+    `**Generated:** ${new Date().toLocaleString()} by the AIO Open Data & Water Modelling DSS  `,
     `**Reopen this study:** ${ctx.link}`, "",
   ];
   for (const section of r.sections) {
@@ -254,7 +254,7 @@ ${ctx.styles}
   <main class="r-page">
     <header class="r-head">
       <div class="r-brand"><img src="${esc(new URL("/aio-logo.png", window.location.origin).href)}" alt="AIO" />
-        <span>Hydrology Decision Support · workflow report</span></div>
+        <span>Open Data &amp; Water Modelling DSS · workflow report</span></div>
       <h1>${esc(r.title)}</h1>
       <p class="r-sub">${esc(r.subtitle)}</p>
       <div class="r-verdict r-${tone}"><strong>${r.verdict.score}/100</strong><span>${esc(r.verdict.label)}</span><p>${esc(r.verdict.message)}</p></div>

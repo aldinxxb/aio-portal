@@ -20,10 +20,9 @@ import Credits from "./components/Credits";
 import EntryCards, { type Entry } from "./components/EntryCards";
 import OntologyEntry from "./components/OntologyEntry";
 import FilterBar from "./components/FilterBar";
-import ExpectedOutputs from "./components/ExpectedOutputs";
+import Reasoning from "./components/Reasoning";
 import MethodCard from "./components/MethodCard";
 import OpenDataLayer from "./components/OpenDataLayer";
-import RequirementsPanel from "./components/RequirementsPanel";
 import SearchBar from "./components/SearchBar";
 import SummaryGraph from "./components/SummaryGraph";
 import SetupEntry, { type SetupState } from "./components/SetupEntry";
@@ -32,6 +31,8 @@ import Wizard, { type WizardStart } from "./components/Wizard";
 import Answer from "./components/Answer";
 import Home from "./components/Home";
 import More from "./components/More";
+import { CompareAll } from "./components/Popup";
+import Valley, { EMPTY_VIEW, type ValleyView } from "./components/Valley";
 import { setExpert, useExpert } from "./view";
 import StudyBridge from "./components/StudyBridge";
 import type { Go } from "./searchIndex";
@@ -66,6 +67,8 @@ export default function App() {
   const start = useRef(readAddress());
   const [entry, setEntry] = useState<Entry | null>(isHome() ? null : start.current.entry);   // null: the start page
   const expert = useExpert();
+  const [view, setView] = useState<ValleyView>(EMPTY_VIEW);
+  const [comparing, setComparing] = useState(false);              // the pop-up comparing every workflow       // what the valley shows
   const [editing, setEditing] = useState(false);           // the answers of the study, being changed
   const ontologyTerm = useRef<string | null>(start.current.term);
   // the study an entry starts from: a link, a reload or a resumed draft
@@ -473,11 +476,28 @@ export default function App() {
   );
   const restart = entry !== null && (
     <div className="actions">
-      <button className="btn" onClick={() => choose(entry)}>
+      <button className="btn" onClick={() => (entry === "challenge" ? home() : choose(entry))}>
         Start again
       </button>
     </div>
   );
+
+  // the valley stands behind the start page and the results of a water problem
+  // every workflow side by side: a pop-up opened from a card beside the simpler one
+  const compareAll = (tile: boolean) => chains && (
+    <CompareAll count={chains.chains.length} hint="software, licence and inputs, side by side" tile={tile} inline={!tile}
+                open={comparing} onOpen={setComparing}>
+              <WorkflowSection
+                chains={chains}
+                licence={licence}
+                onLicence={setLicence}
+                software={chainSoftware}
+                onSoftware={setChainSoftware}
+                onAdjust={adjust}
+              />
+    </CompareAll>
+  );
+  const onStage = !entry || (entry === "challenge" && answers !== null && !adjusting);
 
   return (
     <>
@@ -487,7 +507,7 @@ export default function App() {
           <button className="topbar-logo" onClick={() => home()} title="Start page">
             <img src="/aio-logo.png" alt="AIO – Agir et Innover pour l'Eau: start page" />
           </button>
-          {entry && <EntryCards selected={entry} onChoose={choose} />}
+          <EntryCards selected={entry ?? "challenge"} onChoose={(next) => (next === "challenge" ? home() : choose(next))} />
           {entry && <SearchBar onGo={goTo} />}
           <div className="topbar-tools">
             <button className={entry === "ontology" ? "on" : ""} onClick={() => choose("ontology")}>Ontology</button>
@@ -503,7 +523,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`page${entry === "ontology" || adjusting ? " wide" : ""}`}>
+      {onStage && <Valley view={view} />}
+      <main className={`page${entry === "ontology" || adjusting ? " wide" : ""}${onStage ? " over-valley" : " land"}`}>
         {resume && entry && entry !== "ontology" && !adjusting && (
           <div className="resume-bar" role="status">
             <span><strong>Continue where you left off?</strong> <span className="muted">Your last study here, {ago(resume.saved)}: {resume.summary}</span></span>
@@ -514,7 +535,7 @@ export default function App() {
           </div>
         )}
 
-        {!entry && <Home onStart={(next) => { choose(next); setResume(null); }} onGo={goTo} onResume={(which, state) => open(which, state)} />}
+        {!entry && <Home onView={setView} onStart={(next) => { choose(next); setResume(null); }} onGo={goTo} onResume={(which, state) => open(which, state)} />}
 
         {/* left: the entry · right: the open data layer. "Start from data" has its own open data
             page and a large map, so it takes the whole width. */}
@@ -590,28 +611,16 @@ export default function App() {
           {error && <p className="error">{error}</p>}
 
           {result && chains && (
-            <Answer key={JSON.stringify([answers, licence, chainSoftware])} chains={chains.chains} onAdjust={adjust}
+            <Answer key={JSON.stringify([answers, licence, chainSoftware])} chains={chains.chains} onAdjust={adjust} onView={setView}
+                    challenge={answers.challenge} output={answers.outputs?.[0] ?? null}
                     best={chains.chains.find((c) => c.status === "runnable") ?? null}
-                    outputs={(answers.outputs ?? []).map(text)} />
+                    outputs={(answers.outputs ?? []).map(text)}
+                    beside={chains.chains.length > 0 && compareAll(true)} />
           )}
+          {result && chains && chains.chains.length === 0 && compareAll(false)}
           {result && chains && (
-            <More title={`Compare all ${chains.chains.length} workflows`} hint="software, licence, side by side" startOpen={chains.chains.length === 0}>
-              <WorkflowSection
-                chains={chains}
-                licence={licence}
-                onLicence={setLicence}
-                software={chainSoftware}
-                onSoftware={setChainSoftware}
-                onAdjust={adjust}
-              />
-            </More>
-          )}
-          {result && chains && (
-            <More title="How the portal got there" hint="your answers, the rules and the map of links">
-              <div className="study-grid">
-                <div className="study-col"><RequirementsPanel requirements={result.requirements} excluded={[]} text={text} /></div>
-                <div className="study-col"><ExpectedOutputs result={result} /></div>
-              </div>
+            <More title="How the portal got there" hint="what you asked, the rules it sets, the methods and data that follow" startOpen>
+              <Reasoning result={result} />
               <SummaryGraph result={result} chains={chains.chains} focus={focus} onFocus={setFocus}
                             challenge={text(answers.challenge ?? "")} />
             </More>

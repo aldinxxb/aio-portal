@@ -1,4 +1,4 @@
-AIO – Hydrology Decision Support portal
+AIO – Open Data & Water Modelling DSS
 
 The MIT licence in LICENSE covers the source code of the portal (backend/, frontend/, graphdb/,
 docker-compose.yml and the scripts in ontology/).

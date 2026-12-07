@@ -40,7 +40,7 @@ export default function Credits() {
         <div className="credits-label">A project of</div>
         <div className="credits-logos">
           <img src="/aio-logo.png" alt="AIO – Agir et Innover pour l'Eau" />
-          <span className="credits-text">Hydrology Decision Support<br />ontology-driven model and open-data recommendation</span>
+          <span className="credits-text">Open Data &amp; Water Modelling DSS<br />ontology-driven model and open-data recommendation</span>
         </div>
       </div>
       <Group title="Developed by" partners={DEVELOPED_BY} />

@@ -1,6 +1,6 @@
-# AIO – Hydrology Decision Support portal
+# AIO – Open Data & Water Modelling DSS
 
-An ontology-driven portal that helps hydrologists choose models and open data for a water study.
+An open decision support system (DSS), driven by an ontology, that helps hydrologists, hydraulic engineers and hydrogeologists choose models and open data for a water study.
 It is developed in the **AIO – Agir et Innover pour l'Eau** project (Université Côte d'Azur, GéoAzur, IMREDD).
 
 The portal has four entries:

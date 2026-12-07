@@ -1034,7 +1034,7 @@ export default function OntologyEntry({ initial, initialQuery = null }: { initia
                   {[...o.hierarchy].sort((a, b) => (b.total ?? 0) - (a.total ?? 0)).map((m) => {
                     const def = terms.find((t) => t.id === m.id)?.definition;
                     return (
-                      <button key={m.id} className="omodule" onClick={() => open(m.id)}>
+                      <button key={m.id} className={`omodule ${AXIS_COLOUR[m.id] ?? "is-descriptor"}`} onClick={() => open(m.id)}>
                         <span className="omodule-head"><strong>{m.label}</strong><span className="muted">{m.total} ind.</span></span>
                         {def && <span className="omodule-def">{def}</span>}
                         {m.children.length > 0 && <span className="omodule-kids">{m.children.map((c) => c.label).join(" · ")}</span>}

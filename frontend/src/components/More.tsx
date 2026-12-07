@@ -13,6 +13,7 @@ export default function More({ title, hint, children, startOpen = false }: {
         <span className="more-mark" aria-hidden="true" />
         <span className="more-title">{title}</span>
         {hint && <span className="more-hint">{hint}</span>}
+        <span className="more-toggle">{open ? "Hide" : "Show"}</span>
       </button>
       {built && <div className="more-body" hidden={!open}>{children}</div>}
     </section>

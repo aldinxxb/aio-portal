@@ -349,8 +349,8 @@ export default function SetupEntry({ initial, saved, onState, onGo }: {
 
   return (
     <>
+    <PageSteps steps={STEPS} current={step} reachable={reachable} onGo={setStep} />
     <section className="panel">
-      <PageSteps steps={STEPS} current={step} reachable={reachable} onGo={setStep} />
       {error && <p className="error">{error}</p>}
 
       {step === 0 && (

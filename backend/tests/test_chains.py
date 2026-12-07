@@ -255,3 +255,10 @@ def test_search_suggestions_have_variables_and_datasets():
 def test_deprecated_entity_name_is_translated():
     body = post("/recommend", challenge="Flood", entity="Catchement")
     assert body["urr"]["entity"] == "Catchment"
+
+
+def test_an_output_of_another_challenge_is_really_delivered(k):
+    """Sediment in a flood study: no flood workflow computes it, those of river morphology do."""
+    found = chains.recommend(k, "Flood", ["SedimentLoad"], chains.context())
+    assert found["chains"] and found["note"]
+    assert all("SedimentLoad" in {o["id"] for o in c["delivers"]} for c in found["chains"])

@@ -21,7 +21,7 @@ import {
 import WorkflowList from "./WorkflowList";
 import { whyBest } from "../workflowRank";
 import Answer from "./Answer";
-import More from "./More";
+import { CompareAll } from "./Popup";
 import { PageNav, PageSteps } from "./EntryFrame";
 import FranceMap, { boundsOf, type Bounds } from "./FranceMap";
 import { fullDataItems } from "../share";
@@ -239,6 +239,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
   const [outputs, setOutputs] = useState<string[]>(initial?.outputs ?? []);
   // ---- page 4: workflows ----
   const [level, setLevel] = useState<Readiness | null>(initial?.level ?? null);
+  const [compareOpen, setCompareOpen] = useState(false);   // the comparison of every workflow, in a pop-up
   const [result, setResult] = useState<Assessment | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -392,6 +393,9 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
     i === 0 || (!!area && (i < 3 || (!!challenge && !!objective && outputs.length > 0)));
 
   const discovered = result?.discovered ?? [];
+  // the open data the recommendation may draw on: the datasets covering the study area
+  const found = result?.discovered;
+  const areaSources = useMemo(() => (found ?? []).map((d) => ({ id: d.id, label: d.label, url: d.url, publishers: d.publishers, provides: d.variables, coverage: d.coverage })), [found]);
   const shownDatasets = showAll ? discovered : discovered.slice(0, 8);
   const flow = result?.workflows?.chains ?? [];
   const counts = Object.fromEntries(LEVELS.map((l) => [l.id, flow.filter((c) => c.readiness === l.id).length])) as Record<Readiness, number>;
@@ -515,7 +519,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
             </aside>
           </div>
           <PageNav onNext={() => go(1)} nextLabel="Next: your data" nextDisabled={!area}
-                   summary={area ? `📍 ${area.name}` : undefined}
+                   summary={area ? `${area.name}` : undefined}
                    note={!area ? "click an area on the map or in the list" : undefined} />
         </section>
       )}
@@ -647,7 +651,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
             </div>
           </div>
           <PageNav onBack={() => go(0)} onNext={() => go(2)} nextLabel="Next: your goal"
-                   summary={`📍 ${area.name} · ${data.length ? `${data.length} data declared` : "open data only"}`}
+                   summary={`${area.name} · ${data.length ? `${data.length} data declared` : "open data only"}`}
                    note={data.length ? undefined : "you can go on without data of your own"} />
         </section>
       )}
@@ -767,7 +771,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
             </div>
           )}
           <PageNav onBack={() => go(1)} onNext={() => { setLevel(null); go(3); }} nextLabel="See the workflows"
-                   summary={[`📍 ${area.name}`, challengeName, name(result?.objectives?.find((o) => o.id === objective) ?? { id: "", label: null }),
+                   summary={[`${area.name}`, challengeName, name(result?.objectives?.find((o) => o.id === objective) ?? { id: "", label: null }),
                              outputs.length ? `${outputs.length} output${outputs.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}
                    nextDisabled={!challenge || !objective || outputs.length === 0}
                    note={!challenge ? "choose a challenge" : !objective ? "choose an objective" : outputs.length === 0 ? "choose an expected output" : undefined} />
@@ -778,7 +782,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
       {page === 3 && area && challenge && (
         <section className="dpage">
           <div className="study-line">
-            <span>📍 <strong>{area.name}</strong></span>
+            <span><strong>{area.name}</strong></span>
             <span><strong>{challengeName}</strong> · {name(result?.objectives?.find((o) => o.id === objective) ?? { id: objective ?? "", label: null })}</span>
             <span>{names((result?.outputs ?? []).filter((o) => outputs.includes(o.id)))}</span>
             <span className="muted">{data.length} variable(s) in hand</span>
@@ -787,11 +791,49 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
 
           {!result?.workflows && <p className="muted">Looking for workflows…</p>}
           {result?.workflows && (
-            <Answer chains={flow} best={bestChain} outputs={(result?.outputs ?? []).filter((o) => outputs.includes(o.id)).map(name)}
-                    onAdjust={(chain) => onAdjust(chain, { challenge: challenge!, objective, outputs, data })} />
+            <div className="dresult">
+              <div className="dresult-main">
+                <Answer chains={flow} best={bestChain} output={outputs[0] ?? null} outputs={(result?.outputs ?? []).filter((o) => outputs.includes(o.id)).map(name)}
+                        sources={areaSources}
+                        onAdjust={(chain) => onAdjust(chain, { challenge: challenge!, objective, outputs, data })} />
+              </div>
+              <aside className="dresult-side">
+                <div className="dresult-map">
+                  <FranceMap features={sheds?.features ?? layer?.features ?? null}
+                             selected={sheds ? (picked.length ? picked : sheds.features.map((f) => f.properties.id)) : [region!.feature.properties.id]}
+                             onSelect={() => go(0)} bounds={picked.length ? boundsOf([area.bbox], .45) : shedBounds} outline={sheds?.area ?? region!.feature} fine
+                             label={`Your study area: ${area.name}`} hint="click to change the area" />
+                </div>
+                <div className="dresult-area">
+                  <span className="area-kicker">Your study area</span>
+                  <strong>{area.name}</strong>
+                  <span className="muted">{picked.length ? `${picked.length} watershed${picked.length > 1 ? "s" : ""} of the ${regionLayer?.one} ${region!.feature.properties.name}` : `whole ${regionLayer?.one}`}</span>
+                </div>
+                <dl className="dresult-facts">
+                  <div className="is-open">
+                    <dt>Open data here</dt>
+                    <dd><strong>{result.supply.datasets}</strong> datasets cover the area{result.supply.full < result.supply.datasets ? `, ${result.supply.full} fully` : ""}</dd>
+                  </div>
+                  <div>
+                    <dt>Your data</dt>
+                    <dd>{data.length ? names(data.map((d) => ({ id: d.variable, label: label.get(d.variable) ?? d.variable }))) : "none: open data only"}</dd>
+                  </div>
+                </dl>
+                <div className="dresult-levels">
+                  {LEVELS.map((l) => (
+                    <button key={l.id} className={`dresult-level is-${l.id}`} onClick={() => { setLevel(l.id); setCompareOpen(true); }}
+                            title={l.text}>
+                      <b>{counts[l.id]}</b>
+                      <span>{l.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </aside>
+            </div>
           )}
           {result?.workflows && (
-            <More title={`Compare all ${flow.length} workflows`} hint="and datasets to add" startOpen={!bestChain}>
+            <CompareAll count={flow.length} hint={`by readiness in ${area.name}, and the datasets to add`} inline={!bestChain}
+                        open={compareOpen} onOpen={setCompareOpen}>
               <div className="level-tiles" role="tablist">
                 {LEVELS.map((l) => (
                   <button key={l.id} role="tab" aria-selected={openLevel === l.id}
@@ -862,7 +904,7 @@ export default function DataEntry({ onAdjust, initial, onState, onGo }: Props) {
                   </div>
                 );
               })}
-            </More>
+            </CompareAll>
           )}
           {onGo && region && (
             <StudyBridge from="data" onGo={onGo} study={{

@@ -245,15 +245,6 @@ function ActionCard({ action, declined, onAccept, onDecline, onRestore }: {
   );
 }
 
-// One picture per job, to recognise the components of a chain at a glance.
-const ROLE_ICON: Record<string, string> = {
-  Role_PET: "☀️", Role_Interception: "🌿", Role_Snow: "❄️", Role_SoilWaterBudget: "🟤",
-  Role_ActualET: "♨️", Role_ExcessRainfall: "🌧️", Role_RunoffTransform: "📈", Role_Baseflow: "💧",
-  Role_GroundwaterFlow: "🪨", Role_ChannelRouting: "🏞️", Role_Hydraulics: "🌊",
-  Role_SedimentTransport: "⏳", Role_Morphology: "⛰️", Role_PollutantLoading: "🧪",
-  Role_SoluteTransport: "🧫", Role_HeatTransport: "🌡️",
-};
-
 // What is lost when one component of the chain is left out. Shown before the user confirms.
 function Losses({ part }: { part: Component }) {
   const lose = part.loses;
@@ -727,7 +718,6 @@ export default function SetupDiagnosis({ result, loading, accepted, declined, on
                   )}
                   <div className="chain-card-head">
                     <span className="chain-num">{index + 1}</span>
-                    <span className="chain-icon" title={names(m.roles)}>{ROLE_ICON[m.roles[0]?.id] ?? "⚙️"}</span>
                     <div className="chain-card-title">
                       <button className={`method-open${details === m.id ? " on" : ""}`} aria-expanded={details === m.id}
                               title="Inputs, parameters, outputs and how it runs" onClick={() => setDetails(details === m.id ? null : m.id)}>

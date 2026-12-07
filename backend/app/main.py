@@ -1,3 +1,4 @@
+import json
 import threading
 from contextlib import asynccontextmanager
 
@@ -30,6 +31,12 @@ def warm_up() -> None:
             engine.chains_for(urr.validate(urr.URR(challenge=challenge["id"])))
     except Exception:                      # GraphDB not ready yet: the first request will read it
         pass
+    for view in ONTOLOGY_VIEWS:            # the ontology page, each module (read from GraphDB once)
+        try:
+            ontodoc.overview(view)
+            ontodoc.term_list(view)
+        except Exception:
+            pass
     for name in geo.LAYERS:                # the map layers (fetched and simplified once, then on disk)
         try:
             geo.layer(name)
@@ -37,6 +44,11 @@ def warm_up() -> None:
             pass
     try:
         geo.all_watersheds()               # BD Topage watersheds (100 MB once, then a few MB on disk)
+        for name in geo.LAYERS:            # every map answer written out once, so none is slow to open
+            geo_response(f"l:{name}", lambda: geo.layer(name))
+        for basin in geo.layer("basins")["features"]:
+            area = basin["properties"]["id"]
+            geo_response(f"w:basins:{area}", lambda: geo.watersheds_in("basins", area))
     except Exception:
         pass
 
@@ -283,13 +295,28 @@ def geo_layers():
     return geo.layers()
 
 
+# The maps are large and do not change between two starts: each answer is written out as JSON
+# once and kept, and the browser may keep it a day (nginx compresses it on the way out).
+_geo_json: dict[str, bytes] = {}
+
+
+def geo_response(key: str, build) -> Response:
+    body = _geo_json.get(key)
+    if body is None:
+        body = json.dumps(build(), separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        if len(_geo_json) > 300:
+            _geo_json.clear()
+        _geo_json[key] = body
+    return Response(body, media_type="application/json", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/geo/watersheds/{layer}/{area_id}")
 def geo_watersheds(layer: str, area_id: str):
     """The topographic watersheds (BD Topage) whose centre lies inside one study area."""
     if layer not in geo.LAYERS:
         raise HTTPException(status_code=404, detail=f"Unknown layer: {layer}")
     try:
-        return geo.watersheds_in(layer, area_id)
+        return geo_response(f"w:{layer}:{area_id}", lambda: geo.watersheds_in(layer, area_id))
     except KeyError:
         raise HTTPException(status_code=404, detail=f"Unknown area: {area_id}")
     except Exception as error:             # the public source cannot be reached
@@ -302,7 +329,7 @@ def geo_layer(layer: str):
     if layer not in geo.LAYERS:
         raise HTTPException(status_code=404, detail=f"Unknown layer: {layer}")
     try:
-        return geo.layer(layer)
+        return geo_response(f"l:{layer}", lambda: geo.layer(layer))
     except Exception as error:             # the public source cannot be reached
         raise HTTPException(status_code=503, detail=f"Map layer not available: {error}")
 

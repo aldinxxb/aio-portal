@@ -48,7 +48,7 @@ export default function SearchBar({ onGo, big = false }: { onGo: (go: Go) => voi
       </svg>
       <input type="search" value={text} role="combobox" aria-expanded={showList} aria-autocomplete="list" aria-controls="search-list"
              aria-label="Ask where to start: a water problem, an output, your data or a model"
-             placeholder={big ? "Try “flood hazard map”, “low flows” or “HEC-HMS”" : "Search"}
+             placeholder={big ? "Search a problem, a result or a model" : "Search"}
              onFocus={() => { warm(); setOpen(true); }} onChange={(e) => { setText(e.target.value); setActive(0); setOpen(true); warm(); }} onKeyDown={onKey} />
       <button className="search-btn" type="submit" disabled={!found.length}>Search</button>
       {showList && (
