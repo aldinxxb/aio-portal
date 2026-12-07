@@ -51,14 +51,17 @@ docker compose up --build
 
 The API and GraphDB answer on this PC only; the portal is open to the network.
 
-### Two interfaces
+To install it on a server, see [DEPLOY.md](DEPLOY.md).
 
-- `main` (from v0.11.0): the simplified interface. One recommendation first, the rest on request;
-  the **Expert view** switch in the top bar shows method names, parameters and rule details.
-- `classic-interface` (v0.10.0): the previous interface, kept as it was.
+### Earlier interfaces
 
-To go back to the previous one: `git checkout classic-interface`, then `docker compose up --build`.
-`git checkout main` returns to the new one.
+- `main`: the current portal. A valley of water problems as the start page, one recommendation first,
+  the open data explorer; the **Expert view** switch in the top bar shows method names, parameters and rule details.
+- `previous-interface`: the simplified interface before the valley start page (one answer first).
+- `classic-interface` (v0.10.0): the first interface, kept as it was.
+
+To open an earlier one: `git switch previous-interface` (or `classic-interface`), then `docker compose up --build`.
+`git switch main` returns to the current one.
 
 ### Sharing it in a workshop
 
